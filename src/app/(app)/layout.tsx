@@ -4,7 +4,7 @@ import { requireActor } from "@/lib/auth";
 import { ROLE_LABEL, buName, BUS } from "@/lib/roles";
 import { BuNamesProvider } from "@/components/BuNames";
 import { logoutAction, switchRoleAction } from "../actions";
-import { inboxCounts, activeCycle } from "@/lib/queries";
+import { inboxCount, activeCycle } from "@/lib/queries";
 import { NavTracker, type NavItem } from "@/components/Nav";
 import { Sidebar, MobileDrawer, Breadcrumb, TopSearch, ThemeToggle, UserMenu, Avatar } from "@/components/Shell";
 import { Toaster } from "@/components/Toaster";
@@ -17,7 +17,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const a = await requireActor();
   const admin = a.role === "ADMIN";
   const bu = a.role === "BU";
-  const { total } = admin ? { total: 0 } : await inboxCounts(a);
+  const total = admin ? 0 : await inboxCount(a);
   const bulk = specsFor(a.role).length > 0 || !!docKindFor(a.role);
   const items: NavItem[] = admin
     ? [{ href: "/admin/users", label: "Users", icon: "users" }, { href: "/admin/bus", label: "Business units", icon: "globe" }, { href: "/admin/settings", label: "Settings", icon: "settings" }, { href: "/cranes", label: "Crane register", icon: "list" }]

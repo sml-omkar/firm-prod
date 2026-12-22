@@ -258,6 +258,39 @@ export async function craneDetail(a: Actor, id: number) {
   };
 }
 
+/** Lightweight badge count: evaluate the same access rules without building full crane rows. */
+export async function inboxCount(a: Actor) {
+  const db = await getDb();
+  const cy = (await activeCycle())?.id ?? null;
+  const conds = [];
+  if (cy) conds.push(eq(cranes.cycleId, cy));
+  conds.push(ne(cranes.stage, "CLOSED"));
+  const rows = await db.select({
+    id: cranes.id,
+    stage: cranes.stage,
+    rg: cranes.rg,
+    salesMarketable: cranes.salesMarketable,
+    maintDeployable: cranes.maintDeployable,
+    offerBus: cranes.offerBus,
+    lockedAt: cranes.lockedAt,
+    saleMode: cranes.saleMode,
+    approverRole: cranes.approverRole,
+    claimId: cranes.claimId,
+    awardBidId: cranes.awardBidId,
+  }).from(cranes).where(and(...conds));
+  const ex = await extras(rows.map((r) => r.id));
+  let total = 0;
+  for (const c of rows) {
+    const row = c as unknown as CraneRow;
+    const awardedBu = ex.awarded.get(c.id) ?? null;
+    if (!canViewCrane(a, row, awardedBu)) continue;
+    const docs = ex.docs.get(c.id);
+    const replies = ex.replies.get(c.id) ?? new Set<string>();
+    if (isMyAction(a, row, docs, replies)) total++;
+  }
+  return total;
+}
+
 export async function inboxCounts(a: Actor) {
   const rows = await listCranes(a, { view: "mine" });
   const byStage = new Map<string, number>();

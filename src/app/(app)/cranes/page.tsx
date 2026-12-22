@@ -18,8 +18,13 @@ export default async function Cranes({ searchParams }: { searchParams: Promise<R
   const filters = { q: sp.q, stage: sp.stage, cycleId, cls: sp.cls, old: sp.old, deploy: sp.deploy } as const;
   let rows = await listCranes(a, { ...filters, view });
   if (onlyMine) rows = rows.filter((r) => r.mine);
-  const count = async (v: View) => (await listCranes(a, { cycleId, view: v })).length;
-  const counts: Record<View, number> = { open: await count("open"), closed: await count("closed"), all: await count("all") };
+  // Tab counts ignore the other filters, so one all-view read can supply all three.
+  const countRows = await listCranes(a, { cycleId, view: "all" });
+  const counts: Record<View, number> = {
+    open: countRows.filter((r) => r.stage !== "CLOSED").length,
+    closed: countRows.filter((r) => r.stage === "CLOSED").length,
+    all: countRows.length,
+  };
   const href = (patch: Record<string, string | undefined>) => {
     const p = new URLSearchParams(Object.entries({ ...sp, ...patch }).filter(([, v]) => v) as [string, string][]);
     return `/cranes${p.size ? `?${p}` : ""}`;
