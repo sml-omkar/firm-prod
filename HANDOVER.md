@@ -99,7 +99,7 @@ Rule of thumb: any new action goes in `workflow.ts` with a role check, a stage c
 
 ## Business units (BUs)
 
-BUs live in the `business_units` table (migration `0004_business_units.sql` creates it with BU1 SFRPL, BU2 Botswana, BU3 SMME). The administrator adds, renames and deactivates BUs under **Admin → Business units**; codes (BU4, BU5 …) are given automatically and never reused. A deactivated BU can't receive new offers or new BU users, and can't be deactivated while it has a live bid; its history stays readable. The list is loaded on every signed-in request (`src/lib/bus.ts`) into the shared `BUS` array in `src/lib/roles.ts`; browser components get names through `BuNamesProvider`. A BU's bid currency must have an FX rate in Settings.
+BUs live in the `business_units` table (migration `0004_business_units.sql` creates it with BU1 SFRPL, BU2 Botswana, BU3 SMME). The administrator adds, renames and deactivates BUs under **Admin → Business units**; codes (BU4, BU5 …) are given automatically and never reused. A deactivated BU can't receive new offers or new BU users, and can't be deactivated while it has a live bid; its history stays readable. The list is loaded through a short-lived cache in `src/lib/bus.ts` into the shared `BUS` array in `src/lib/roles.ts`; the cache is invalidated whenever a BU is created or updated. Browser components get names through `BuNamesProvider`. A BU's bid currency must have an FX rate in Settings.
 
 ## Changing a review in bulk
 

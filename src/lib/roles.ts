@@ -24,8 +24,8 @@ export const ROLE_LABEL: Record<Role, string> = {
 };
 
 export type Bu = { code: string; name: string; currency: string; country: string; active: boolean };
-/** BU list. The database (Admin → Business units) is the source; this copy is refreshed on every request
- *  (see src/lib/bus.ts). The three below are the defaults until the database has been read. */
+/** BU list. The database (Admin → Business units) is the source; this copy is refreshed by the short-lived
+ *  cache in src/lib/bus.ts and invalidated when BUs change. The three below are defaults until first read. */
 export const BUS: Bu[] = [
   { code: "BU1", name: "SFRPL", currency: "INR", country: "India", active: true },
   { code: "BU2", name: "Botswana", currency: "BWP", country: "Botswana", active: true },

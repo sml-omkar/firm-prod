@@ -1,7 +1,7 @@
 "use server";
 // Thin wrappers: read the form, call the workflow, refresh the page. All rules live in src/lib/workflow.ts.
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireActor, signIn, signOut, switchRole } from "@/lib/auth";
 import { AccessDenied, RuleError } from "@/lib/actor";
@@ -16,11 +16,24 @@ export type FormState = { error?: string; ok?: string; at?: number } | null;
 async function flash(m: string) {
   (await cookies()).set("firm_flash", encodeURIComponent(JSON.stringify({ m, t: Date.now() })), { maxAge: 15, path: "/", sameSite: "lax", httpOnly: false });
 }
+/** Revalidate only the current route and the main register views, not the root layout. */
+async function revalidateActionPaths() {
+  let current = "/";
+  try {
+    const referer = (await headers()).get("referer");
+    if (referer) current = new URL(referer).pathname || "/";
+  } catch {
+    // Use the dashboard and register fallbacks if request context is unavailable.
+  }
+  const paths = new Set([current, "/", "/cranes"]);
+  for (const path of paths) revalidatePath(path);
+}
+
 async function run(fn: () => Promise<string | void>): Promise<FormState> {
   try {
     const ok = await fn();
     await flash(ok || "Saved.");
-    revalidatePath("/", "layout");
+    await revalidateActionPaths();
     return { ok: ok || "Saved.", at: Date.now() };
   } catch (e) {
     if (e instanceof RuleError || e instanceof AccessDenied) return { error: e.message, at: Date.now() };
@@ -191,9 +204,8 @@ export async function saveBuAction(_: FormState, f: FormData) {
   return run(async () => {
     const a = await requireActor();
     const code = str(f, "code");
-    if (code) { await wf.updateBu(a, code, { name: str(f, "name"), country: str(f, "country"), currency: str(f, "currency"), active: str(f, "active") === "yes" }); revalidatePath("/", "layout"); return "BU saved."; }
+    if (code) { await wf.updateBu(a, code, { name: str(f, "name"), country: str(f, "country"), currency: str(f, "currency"), active: str(f, "active") === "yes" }); return "BU saved."; }
     const c = await wf.createBu(a, { name: str(f, "name"), country: str(f, "country"), currency: str(f, "currency") });
-    revalidatePath("/", "layout");
     return `${c} added. It can now receive offers and BU users.`;
   });
 }
@@ -230,7 +242,7 @@ async function bulk(ids: number[], fn: (id: number) => Promise<boolean>): Promis
     }
   }
   if (ok) await flash(`Saved ${ok} crane${ok === 1 ? "" : "s"}.${errs.length ? ` ${errs.length} not saved – see the list.` : ""}`);
-  revalidatePath("/", "layout");
+  await revalidateActionPaths();
   if (errs.length) return { error: `${ok ? `Saved ${ok}. ` : ""}Not saved (${errs.length}): ${errs.join(" · ")}`, ok: undefined, at: Date.now() };
   return { ok: `Saved ${ok} crane${ok === 1 ? "" : "s"}.`, at: Date.now() };
 }
@@ -318,7 +330,7 @@ export async function bulkDocsAction(_: (FormState & { results?: DocResult }) | 
     const results = await bulkLib.uploadDocsByName(a, kind, list);
     const ok = results.filter((x) => x.ok).length;
     if (ok) await flash(`${ok} file${ok === 1 ? "" : "s"} saved.`);
-    revalidatePath("/", "layout");
+    await revalidateActionPaths();
     return { ok: `${ok} saved, ${results.length - ok} not saved.`, results, at: Date.now() };
   } catch (e) {
     if (e instanceof RuleError || e instanceof AccessDenied) return { error: e.message, at: Date.now() };

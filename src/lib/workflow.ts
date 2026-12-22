@@ -9,7 +9,7 @@ import type { Actor } from "./actor";
 import { AccessDenied, RuleError } from "./actor";
 import type { Role } from "./roles";
 import { BUS, ROLES, buName, activeBus } from "./roles";
-import { loadBus } from "./bus";
+import { loadBus, invalidateBusCache } from "./bus";
 import type { Stage, Outcome } from "./stages";
 import { EXIT_OUTCOMES, OUTCOME_LABEL, STAGE_LABEL } from "./stages";
 import { getSettings, DEFAULT_SETTINGS, CURRENCIES } from "./settings";
@@ -927,6 +927,7 @@ export async function createBu(a: Actor, input: { name: unknown; country: unknow
   const code = `BU${next}`;
   const db = await getDb();
   await db.insert(schema.businessUnits).values({ code, name, country, currency });
+  invalidateBusCache();
   await log(null, a, "BU added", `${code} – ${name} · ${country} · ${currency}`);
   await loadBus();
   return code;
@@ -950,6 +951,7 @@ export async function updateBu(a: Actor, code: string, input: { name: unknown; c
     if (open.length) throw new RuleError(`${code} – ${cur.name} has ${open.length} live bid(s). Let those finish before deactivating.`);
   }
   await db.update(schema.businessUnits).set({ name, country, currency, active: input.active }).where(eq(schema.businessUnits.code, code));
+  invalidateBusCache();
   const changes = [cur.name !== name && `name ${cur.name} → ${name}`, cur.country !== country && `country ${cur.country} → ${country}`,
     cur.currency !== currency && `currency ${cur.currency} → ${currency}`, cur.active !== input.active && (input.active ? "activated" : "deactivated")].filter(Boolean);
   await log(null, a, "BU changed", `${code} · ${changes.join(", ") || "no change"}`);
