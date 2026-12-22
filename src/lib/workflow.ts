@@ -229,8 +229,13 @@ async function afterReview(c0: Crane, a: Actor) {
   const salesDone = c.rg || c.salesMarketable !== null;
   if (!salesDone || c.maintDeployable === null) return;
   const route = proposeRoute(c);
-  await move(c, { proposedRoute: route, route, routeReason: null, ...(route === "KEEP" ? { outcome: "KEPT" } : {}) }, { stage: stageFor(route) });
-  await log(c, SYSTEM(a), "Route set automatically", `${ROUTE_TEXT[route]} – ${routeWhy(c)}`);
+  const notInFirm = isNotInFirm(c);
+  await move(c, {
+    proposedRoute: route, route, routeReason: null,
+    outcome: notInFirm ? "NOT_IN_FIRM" : route === "KEEP" ? "KEPT" : null,
+  }, { stage: stageFor(route) });
+  await log(c, SYSTEM(a), "Route set automatically",
+    notInFirm ? "Not in FIRM – RG, not old, deployable" : `${ROUTE_TEXT[route]} – ${routeWhy(c)}`);
 }
 function routeWhy(c: Crane) {
   if (c.maintDeployable === false) return "Non-Deployable";

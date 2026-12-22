@@ -330,7 +330,7 @@ function closedText(d: Detail) {
     case "SOLD": case "SCRAPPED": return `${c.outcome === "SOLD" ? "Sold" : "Scrapped"} · asset retired in SAP ${c.retirementNo ?? c.soNo ?? ""}`;
     case "RENTED": return `Retained – rented domestically · ${c.rentalSoNo} · ${fmtDate(c.rentalStart)} to ${fmtDate(c.rentalEnd)}`;
     case "KEPT": return `Retained in fleet${c.routeReason ? ` – ${c.routeReason}` : " – NRG that Sales can rent"}`;
-    case "NOT_IN_FIRM": return "Out of scope – RG and not old fleet";
+    case "NOT_IN_FIRM": return "Out of scope – RG, not old fleet, and deployable after Maintenance review";
     case "CARRIED_FORWARD": return "Carried to next cycle – still open when the cycle closed";
     default: return "Closed";
   }

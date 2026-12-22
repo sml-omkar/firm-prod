@@ -37,12 +37,18 @@ async function completeDocs(id: number) {
 beforeEach(async () => { db = await freshDb(); });
 
 describe("cycle + import", () => {
-  it("only one open cycle; RG young cranes go straight to Not in FIRM", async () => {
+  it("only one open cycle; young RG cranes wait for Maintenance", async () => {
     const cy = await newCycle();
     await expect(newCycle()).rejects.toThrow(/still open/);
-    const { result } = await load(cy.id, [oldNrg("A1"), youngRg("A2"), youngNrg("A3")]);
-    expect(result).toEqual({ inReview: 2, notInFirm: 1 });
-    expect((await craneByEq(db, "A2")).outcome).toBe("NOT_IN_FIRM");
+    const { result } = await load(cy.id, [oldNrg("A1"), youngRg("A2"), youngNrg("A3"), youngRg("A4")]);
+    expect(result).toEqual({ inReview: 4, notInFirm: 0 });
+    const pending = await craneByEq(db, "A2");
+    expect(pending.stage).toBe("IN_REVIEW");
+    expect(pending.outcome).toBeNull();
+    await review("A2");
+    expect(await craneByEq(db, "A2")).toMatchObject({ stage: "CLOSED", outcome: "NOT_IN_FIRM" });
+    await review("A4", { deployable: false });
+    expect(await craneByEq(db, "A4")).toMatchObject({ stage: "DOCUMENTS", outcome: null });
   });
 
   it("rejects duplicate IDs, bad numbers, SAP Sold and serials already used (QA: duplicate uploads)", async () => {
@@ -372,7 +378,9 @@ describe("claim-back", () => {
   it("closed cranes can't be claimed back", async () => {
     const cy = await newCycle();
     await load(cy.id, [youngRg("M3")]);
+    await review("M3");
     const c = await craneByEq(db, "M3");
+    expect(c.stage).toBe("CLOSED");
     await expect(wf.claimBack(await as(db, "SALES"), c.id, { customer: "X", rate: 1, months: 1, expectedSoDate: today(), reason: "need it now please" })).rejects.toThrow(/isn.t available/);
   });
 });

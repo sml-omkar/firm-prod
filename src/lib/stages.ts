@@ -16,7 +16,7 @@ export const STAGE_LABEL: Record<Stage, string> = {
 };
 /** One line on what happens in each stage – shown as help text. */
 export const STAGE_HELP: Record<Stage, string> = {
-  IN_REVIEW: "Sales (NRG only) and Maintenance assess the crane. The route is set automatically when both are done.",
+  IN_REVIEW: "Sales reviews NRG cranes; Maintenance reviews every crane. Routing is set automatically when the required reviews are complete.",
   OFFERED: "Strategy offers the crane to international BUs, BUs bid, Strategy awards.",
   DOCUMENTS: "Marketing catalogue, Insurance RC and Treasury NOC are collected before the crane can be sold.",
   FOR_SALE: "SCM collects buyer quotes (or scrap quotes) and sends the best one for approval.",
