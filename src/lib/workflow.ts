@@ -14,7 +14,7 @@ import type { Stage, Outcome } from "./stages";
 import { EXIT_OUTCOMES, OUTCOME_LABEL, STAGE_LABEL } from "./stages";
 import { getSettings, DEFAULT_SETTINGS, CURRENCIES } from "./settings";
 import {
-  approverForVariance, awardNeedsCso, cleanText, monthlyYieldPct, proposeRoute, toInr, variancePct,
+  approverForVariance, awardNeedsCso, cleanText, isNotInFirm, monthlyYieldPct, proposeRoute, toInr, variancePct,
   SO_PATTERN, TRANSFER_PATTERN,
 } from "./rules";
 import { addDays, todayIST, inr, signedPct, fmtDate, quoteMoney } from "./format";
@@ -192,10 +192,9 @@ export async function commitImport(a: Actor, token: string) {
   const [cy] = await db.select().from(cycles).where(eq(cycles.id, imp.cycleId));
   if (!cy || cy.status !== "OPEN") throw new RuleError("The cycle is no longer open.");
   const rows = (JSON.parse(imp.payload) as ParsedRow[]).filter((r) => r.data && r.errors.length === 0);
-  let inReview = 0, notInFirm = 0;
+  let inReview = 0;
   for (const r of rows) {
     const d = r.data!;
-    const keep = d.rg && !d.oldFleet; // healthy, young, earning – not part of FIRM
     try {
       const [c] = await db.insert(cranes).values({
         cycleId: imp.cycleId, equipmentId: d.equipmentId, make: d.make, model: d.model, craneType: d.craneType,
@@ -205,16 +204,17 @@ export async function commitImport(a: Actor, token: string) {
         minScrap: d.minScrap === null ? null : String(d.minScrap), maxScrap: d.maxScrap === null ? null : String(d.maxScrap),
         utilPct: String(d.utilPct), sapStatus: d.sapStatus, soNumber: d.soNumber, soStart: d.soStart, soEnd: d.soEnd, availableFrom: d.availableFrom,
         mpp: d.mpp === null ? null : String(d.mpp), rg: d.rg, oldFleet: d.oldFleet,
-        stage: keep ? "CLOSED" : "IN_REVIEW", outcome: keep ? "NOT_IN_FIRM" : null,
+        stage: "IN_REVIEW", outcome: null,
       }).returning();
-      await log(c, a, "Added to cycle", `${d.rg ? "RG" : "NRG"}${d.oldFleet ? " · Old Fleet" : ""} · age ${d.age}` + (keep ? " · Not in FIRM (RG, not old)" : ""));
-      keep ? notInFirm++ : inReview++;
+      await log(c, a, "Added to cycle", `${d.rg ? "RG" : "NRG"}${d.oldFleet ? " · Old Fleet" : ""} · age ${d.age}`);
+      inReview++;
     } catch {
       // unique (cycle, equipment) – skip silently, it was added meanwhile
     }
   }
-  await log(null, a, "Cranes imported", `${inReview + notInFirm} from ${imp.fileName}`, imp.cycleId);
-  return { inReview, notInFirm };
+  await log(null, a, "Cranes imported", `${inReview} from ${imp.fileName}`, imp.cycleId);
+  // Young RG outcomes are decided only after Maintenance review.
+  return { inReview, notInFirm: 0 };
 }
 
 // ---------- reviews ----------

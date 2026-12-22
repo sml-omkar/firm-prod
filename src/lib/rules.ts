@@ -11,7 +11,12 @@ export function computeFlags(yom: number, yieldPct: number, utilPct: number, s: 
   };
 }
 
-/** Proposed route after Sales + Maintenance checks. */
+/** Young RG cranes are out of scope only after Maintenance confirms they are deployable. */
+export function isNotInFirm(c: { rg: boolean; oldFleet: boolean; maintDeployable: boolean | null }): boolean {
+  return c.rg && !c.oldFleet && c.maintDeployable === true;
+}
+
+/** Proposed route after the required reviews are complete. */
 // Non-deployable -> sale/scrap. Old Fleet -> BUs. NRG that Sales can rent (marketable) and isn't old -> keep. Other NRG -> BUs.
 export function proposeRoute(c: { rg: boolean; oldFleet: boolean; maintDeployable: boolean | null; salesMarketable?: boolean | null }): "BU" | "SALE" | "KEEP" {
   if (c.maintDeployable === false) return "SALE";
