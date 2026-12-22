@@ -12,7 +12,7 @@ import { useBuName } from "./BuNames";
 import { fmtDate, inr, pct, signedPct } from "@/lib/format";
 
 const LABELS: Record<DecisionKind, { title: string; sub: string; yes: string; no: string; reason: string; excel: string }> = {
-  noc: { title: "NOC – loans and hypothecation", sub: "Give NOC when the crane is free of loans. Holding a NOC needs what must be cleared.", yes: "Give NOC", no: "Hold NOC", reason: "What must be cleared?", excel: "noc" },
+  noc: { title: "NOC – loans and hypothecation", sub: "Issue NOC when the crane is free of loans. Holding a NOC needs what must be cleared.", yes: "Issue NOC", no: "Hold NOC", reason: "What must be cleared?", excel: "noc" },
   price: { title: "Prices to approve", sub: "Quotes sent by SCM. Sale benchmark is the higher of MPP and MRP; scrap benchmark is the Max scrap value.", yes: "Approve", no: "Reject", reason: "Why reject?", excel: "prices" },
   cso: { title: "BU awards to approve", sub: "Strategy proposes an award that isn't the best bid or is below the yield threshold.", yes: "Approve award", no: "Reject award", reason: "Why reject?", excel: "cso" },
   cbo: { title: "Claim-backs to decide", sub: "Domestic Sales wants to rent these out instead of transfer or sale. Claims marked “Joint” compete with a BU bid and need both CBO and CSO.", yes: "Approve claim-back", no: "Reject", reason: "Why reject?", excel: "cbo" },
