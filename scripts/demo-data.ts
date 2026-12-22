@@ -54,7 +54,7 @@ async function main() {
   const bytes = Buffer.from(await wb.xlsx.writeBuffer());
   const prev = await wf.previewImport(fp, cy.id, { name: "demo-fleet.xlsx", bytes });
   const r = await wf.commitImport(fp, prev.token);
-  console.log(`Demo cycle created: ${r.inReview} cranes under review, ${r.notInFirm} out of scope (RG).`);
+  console.log(`Demo cycle created: ${r.inReview} cranes under review. Young RG cranes will be decided after Maintenance.`);
 
   // Push the first few cranes further so every role has something to see.
   const list = await db.select().from(schema.cranes).where(eq(schema.cranes.cycleId, cy.id)).orderBy(schema.cranes.equipmentId);
