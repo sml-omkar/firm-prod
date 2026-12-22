@@ -1,0 +1,127 @@
+# FIRM – developer handover
+
+A fresh build of FIRM that implements the agreed flow and closes, by design, the issues listed in *FIRM QA Final.xlsx*. It is meant to replace the old app, not patch it.
+
+## Stack
+
+Next.js 15 (App Router, server components + server actions) · React 19 · TypeScript · Tailwind · Drizzle ORM on PostgreSQL (or embedded PGlite for local use) · jose (session cookie) · bcryptjs · exceljs · Vitest.
+
+## Where things are
+
+| Path | What it does |
+|---|---|
+| `src/lib/workflow.ts` | **Every state change.** Each function checks role → stage → business rule, moves the crane with an optimistic lock (`version`), and writes one history line. Pages never change data themselves. |
+| `src/lib/access.ts` | Who can see which crane, who must act next (`pendingWith`), the one-line status text. |
+| `src/lib/queries.ts` | Read side for pages, already filtered per role (MPP, yields, bids, quotes, files, history). |
+| `src/lib/rules.ts` | Pure rules: RG / Old Fleet flags, proposed route, approval band, yield, CSO check, SO / transfer formats. |
+| `src/lib/importer.ts` | Fleet Excel template + row validation. DB cross-checks are in `workflow.previewImport`. |
+| `src/lib/bulk.ts` | Bulk upload: one spec per action (who, which cranes, info columns, input columns, how a row is applied via workflow.ts). Excel template, preview, apply with per-row results; documents matched by file name. |
+| `src/lib/files.ts` | Upload checks (extension **and** file signature, 20 MB), storage outside the web root. |
+| `src/lib/auth.ts` | Sign-in, 12-hour httpOnly session, user and roles re-read on every request. |
+| `src/db/schema.ts` | Tables. Migrations in `drizzle/` (`npx drizzle-kit generate` after schema changes). |
+| `src/app/actions.ts` | Thin server actions: read form → call workflow → show result. |
+| `src/app/(app)/…` | Pages: My actions (inbox + leadership summary), Cranes, Crane page, Cycles, Cycle page (upload, finalise, close), Admin users / settings. |
+| `src/app/api/` | File download (access-checked, always as attachment), Excel template, Excel export. |
+| `tests/*.test.ts` | 47 tests (plus QA_REPORT.md for the browser QA) on an in-memory database: full flow + access control + old bugs. |
+
+## The flow as built
+
+Seven stages instead of 21 statuses: **Under review → BU offer → Sale documents → Finding buyer → Pending approval → Closing → Closed** (outcome: Transferred to BU, Sold, Scrapped, Retained – rented domestically, Retained in fleet, Out of scope (RG), Carried to next cycle). Only Transferred / Sold / Scrapped are exits that block a crane from future cycles.
+
+1. **FP&A** creates the cycle (only one open) and uploads the fleet. Each row is checked before anything is saved; FP&A sees a preview and imports valid rows. RG cranes younger than the Old Fleet age close at once as *Not in FIRM*.
+2. **Sales** reviews NRG only (marketable + months). **Maintenance** reviews all (deployable, reason if not, hours / KM / date / location, load chart – reused across cycles). When both are done the crane is *Ready to finalise* with a proposed route.
+3. **Routing is automatic** the moment Sales and Maintenance are both done: Non-deployable → Sale documents. Old Fleet / NRG not marketable → BU offer. Marketable young NRG → Retained. FP&A can change a route (with a reason) until a BU has bid or a price has been sent – crane page or Bulk upload → Change route.
+4. **Strategy** offers to chosen BUs with a reply window. **BUs** bid (currency, rate, months, earliest start ≥ the crane's **Available from** date, customer) or decline with a reason; they see only their own offers and never MPP, yields or other bids. If everyone declines, the crane goes to Documents automatically. Strategy awards with a reason; if the bid isn't the best or is below the yield threshold, **CSO** approves. A CSO rejection marks that bid unusable. Strategy records the transfer (AT-…), not before the Available from date.
+5. **Documents:** Marketing catalogue, Insurance RC, Treasury NOC (or hold with a reason). When all three are done → For sale.
+6. **Crane Sales** sells the crane: adds buyer quotes, sends one for approval, or moves the crane to scrap with a reason. **SCM handles scrap only**: scrap quotes, approval request and retirement. The system picks the approver against the benchmark (sale: higher of MPP and MRP; scrap: Max scrap value): at/above → **SCM Head**, up to 15 % below → **CEO**, more than 15 % below → **MD**. Only that person can decide. Rejected quotes can't be resent. **International** quotes are entered in the buyer's currency (USD, EUR, AED…); FIRM converts them to ₹ at the FX rate in Settings on the day the quote is added, stores both, and compares the ₹ value with the benchmark. Approvers see both amounts and the FX rate. **Need-to-know:** SCM never sees sale quotes, sale prices or sale history; Crane Sales never sees scrap quotes (`quoteKindsFor` in `src/lib/visibility.ts`). After approval the seller clicks **Retire in SAP** → Sold / Scrapped.
+7. **Claim-back:** at any open step Sales can claim a crane for domestic rental. It pauses the step and goes to **CBO**, showing any competing BU bid or pending sale. Approve → rental SO due in 15 days → Rented. Reject → crane returns exactly where it was.
+8. **Close cycle** → anything still open is *Carried forward*.
+
+**Visibility:** CEO, MD, CBO, CSO and Strategy see everything. MPP also to FP&A and SCM Head; quotes also to SCM (without the % vs MPP); history, status lines, bids and claim-backs follow `src/lib/visibility.ts` (need-to-know). Administrator manages users and settings only and can't act on cranes.
+
+## Old issues closed by design (from FIRM QA Final.xlsx)
+
+| Old problem | How the new build handles it | Test |
+|---|---|---|
+| Scrap approval never reached SCM Head; banding unclear | One `approverForVariance` for sale and scrap; only that role can decide | `scrap goes to the band owner…`, `band routing…` |
+| BU could open other BUs' cranes by URL | Every page / file / export goes through `canViewCrane`; 404 otherwise | `a BU only sees…`, `BU never sees MPP…` |
+| Blank / zero BU bids accepted | Server-side validation of every field | `blank / zero bids rejected` |
+| .exe / .html accepted as documents | Extension + magic-byte check, downloads forced as attachment | `rejects .exe and .html…` |
+| CSO decision could be bypassed | Rejected bid gets `REJECTED_BY_CSO`, can't be awarded again; non-best award must go to CSO | `non-best bid needs CSO…` |
+| Sold cranes could be uploaded again | Import checks every earlier cycle for exited cranes, serial and registration clashes | `a crane that already exited…` |
+| "Completed – Sold" before an SO existed | Outcome is set only when the SAP retirement / transfer / rental SO is recorded; format + uniqueness enforced | `scrap goes to…`, `SO number must be unique` |
+| Double submits / two people acting at once | Optimistic lock on every move | `two people acting at once…` |
+| Too many statuses, approve → validate → confirm chains | 8 stages, one action per step, confirm only for irreversible steps | – |
+| Raw ISO dates, mixed formats | One format everywhere: dd-MMM-yyyy, IST | – |
+| Demo accounts and one-click admin on the public site, no security headers, X-Powered-By | Demo panel only when `DEMO_MODE=true`; CSP, X-Frame-Options, nosniff, Referrer-Policy, optional HSTS; no X-Powered-By; robots noindex | – |
+
+Items in the QA sheet that are about wording, layout or labels on specific old screens don't map one-to-one, because those screens no longer exist.
+
+## Financial values and the approval benchmark
+
+The fleet upload carries **Capitalisation cost, WDV, MPP, MRP, Min scrap value and Max scrap value** (₹), and an optional **Available from** date (blank = SO end, or now if idle; from SAP later). New database columns in this release come in migration `drizzle/0003_sale_currency_availability.sql` – `npm run db:setup` applies it. FP&A can correct any of them (crane page, or Bulk upload → Financial values) with a reason.
+
+- **Sale benchmark = the higher of MPP and MRP.** The approver band (SCM Head / CEO / MD) is worked out against it.
+- **Scrap benchmark = Max scrap value.** Min scrap value is shown as a floor for reference.
+- Price approvers also see **WDV and the gain / loss** of the quote against WDV.
+- These values are visible to FP&A, SCM Head, CXOs and Strategy; SCM sees only the scrap range.
+- One rule lives in `src/lib/rules.ts` (`saleBenchmark`, `scrapBenchmark`): change it there if the policy changes.
+
+## SAP integration points (to build)
+
+Only the domestic claim-back rental **fetches** an SO from SAP. Everything else is **posted from FIRM to SAP**: asset retirement for a sale or scrap, asset transfer for a BU award. All SAP calls go through **`src/lib/sap.ts`**. With `SAP_MODE=demo` (default) it returns simulated numbers so the flow works today; set `SAP_MODE=live` once the functions below are implemented. FIRM still checks every value it gets back (SO format, uniqueness, dates, "not before the current SO ends").
+
+| Button in FIRM | Who | Function | What it should do in SAP |
+|---|---|---|---|
+| **Fetch SO** on approved claim-backs | Domestic Sales | `fetchRentalSo(crane, claim)` | Find the rental SO for this equipment and customer created after CBO approval; return SO no., rental start and end. |
+| **Retire in SAP** on approved sales / scraps | Crane Sales (sale) / SCM (scrap) | `retireAsset(crane, sale)` | Post the asset retirement (with revenue to the approved buyer for a sale; scrapping for scrap) for this equipment; return the SAP document no. (stored as `retirement_no`). |
+| **Transfer in SAP** on BU awards | Strategy | `createAssetTransfer(crane, bu)` | Post the inter-company asset transfer from SML to the BU's company code; return the transfer document no. |
+| **Available from** (today: upload template column) | FP&A upload / nightly job | `fetchAvailability(crane)` | Return the date the crane can be handed over (end of rental, planned release); FIRM stores it in `cranes.available_from`. Blank in the template = SO end. |
+
+Other SAP points worth adding later: pull the fleet master (YOM, SAP status, current SO, yield, utilisation) instead of the Excel upload, and push the final status back to the asset master.
+
+## Not built yet (next steps)
+
+- **Company sign-in (Microsoft Entra ID / SSO):** add a provider in `src/lib/auth.ts`; keep the role table as is.
+- **E-mail or Teams alerts** when something lands in a person's inbox, and reminders for overdue steps (`dashboard().overdue` already computes them).
+- Audit export for Internal Audit; Hindi labels if needed.
+
+## Working on it
+
+```bash
+npm run dev            # http://localhost:3100, demo users
+npm test               # keep green
+npm run typecheck
+npx drizzle-kit generate --name <change>   # after editing schema.ts; db:setup applies it
+```
+
+Rule of thumb: any new action goes in `workflow.ts` with a role check, a stage check and a `log()` line, plus a test.
+
+## Business units (BUs)
+
+BUs live in the `business_units` table (migration `0004_business_units.sql` creates it with BU1 SFRPL, BU2 Botswana, BU3 SMME). The administrator adds, renames and deactivates BUs under **Admin → Business units**; codes (BU4, BU5 …) are given automatically and never reused. A deactivated BU can't receive new offers or new BU users, and can't be deactivated while it has a live bid; its history stays readable. The list is loaded on every signed-in request (`src/lib/bus.ts`) into the shared `BUS` array in `src/lib/roles.ts`; browser components get names through `BuNamesProvider`. A BU's bid currency must have an FX rate in Settings.
+
+## Changing a review in bulk
+
+Sales and Maintenance can change a review while the crane is still Under review. Every change needs a reason (5+ characters):
+- On screen: the reason box on the row turns amber when it's required; the floating bar has a "Reason for change" box for ticked rows; saving is blocked with a list of cranes that still need a reason.
+- In Excel: the Sales and Maintenance sheets list reviewed cranes pre-filled, with a "Reason for change" column. Rows left as they are report "No change".
+
+## Look and feel
+
+Sidebar + top bar layout matching the original FIRM. Light theme by default; the moon/sun button switches to dark and is remembered per browser (`firm_theme` cookie). Dark colours are in `src/app/globals.css` (section "Dark theme"). New screens should use the existing classes (`card`, `tbl`, `ci`, `bar-input`, `Pill`, `StageChip`) so both themes stay correct.
+
+## Claim-backs (domestic, joint, international)
+
+| Who raises | When (stages) | Who decides | If approved |
+| --- | --- | --- | --- |
+| Domestic Sales – domestic rental | BU offer, Sale documents, Finding buyer, Pending approval | CBO | Closing → Sales fetches the rental SO (deadline in Settings) |
+| Domestic Sales, while a BU has a live bid or a BU award is waiting for the CSO | same | **CBO and CSO jointly** (either order; either rejecting ends it) | same |
+| A BU for itself (only cranes once offered to it) or Strategy for any active BU – international claim-back | Sale documents, Finding buyer, Pending approval | CSO | Closing → Strategy does Transfer in SAP to that BU |
+
+- One claim per crane at a time. A rejected claim returns the crane exactly where it was (including a pending price or award approval).
+- Joint approval is stored as `approver_role = "CBO,CSO"`; each approval removes that role. Decisions are recorded on the claim (`cbo_decision`, `cso_decision`). Logic: `claimBack`, `intlClaimBack`, `decideClaim` in `src/lib/workflow.ts`. Migration `0005_claim_kinds.sql`.
+- An approved international claim becomes an awarded bid on the crane, so the normal BU transfer (and SAP point) is reused.
+- BUs can open cranes once offered to them while those cranes can still be claimed back. They see a neutral status, catalogue and load chart only, never prices or quotes.
+- Approval lists: CBO "Claim-backs" (its own and joint), CSO "BU awards" and "Claim-backs" (international and joint). Excel: `cbo` (CBO), `claims` (CSO).
+

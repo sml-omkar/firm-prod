@@ -1,0 +1,18 @@
+# docker compose up -d   →  FIRM on :3100 with its own PostgreSQL.
+services:
+  db:
+    image: postgres:16-alpine
+    environment: { POSTGRES_DB: firm, POSTGRES_USER: firm, POSTGRES_PASSWORD: change-this-db-password }
+    volumes: [ "pgdata:/var/lib/postgresql/data" ]
+    restart: unless-stopped
+  app:
+    build: .
+    depends_on: [ db ]
+    ports: [ "127.0.0.1:3100:3100" ]   # put Nginx / IIS / a load balancer with HTTPS in front
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://firm:change-this-db-password@db:5432/firm
+      UPLOAD_DIR: /data/uploads
+    volumes: [ "uploads:/data/uploads" ]
+    restart: unless-stopped
+volumes: { pgdata: {}, uploads: {} }

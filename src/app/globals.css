@@ -1,0 +1,104 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body { font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+.font-mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+
+@layer components {
+  .kbd { @apply rounded border border-slate-200 bg-slate-50 px-1.5 py-px font-mono text-[11px] text-slate-500; }
+  .page-glow { background-image: radial-gradient(1200px 260px at 100% 0%, rgba(200,16,46,0.07), transparent 70%); }
+  .btn-primary { @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-brand-dark focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 disabled:opacity-50; }
+  .btn-secondary { @apply inline-flex items-center justify-center gap-1.5 rounded-lg bg-white px-4 py-2 text-sm font-medium text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 disabled:opacity-50; }
+  .btn-ghost { @apply inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900; }
+  .btn-danger { @apply inline-flex items-center justify-center rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-red-700 disabled:opacity-50; }
+  .btn-danger-outline { @apply inline-flex items-center justify-center rounded-lg bg-white px-4 py-2 text-sm font-medium text-red-700 shadow-sm ring-1 ring-inset ring-red-200 transition hover:bg-red-50 disabled:opacity-50; }
+  .field { @apply block text-sm; }
+  .field > span { @apply mb-1.5 block text-xs font-medium text-slate-600; }
+  .field input, .field select, .field textarea, .input { @apply w-full rounded-lg border-0 bg-white px-3 py-2 text-sm shadow-sm ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand/50; }
+  .field input[type="file"] { @apply p-0 shadow-none ring-0; }
+  .ci { @apply w-full min-w-0 rounded-md border-0 bg-white px-2 py-1.5 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand/50 disabled:cursor-not-allowed disabled:bg-transparent disabled:text-slate-400 disabled:ring-slate-200; }
+  /* chosen-value cues on selects in bulk grids */
+  .ci-ok { @apply bg-emerald-50 text-emerald-800 ring-emerald-300; }
+  .ci-bad { @apply bg-red-50 text-red-800 ring-red-300; }
+  .ci-neutral { @apply bg-slate-50 text-slate-800 ring-slate-400; }
+  /* a reason that must be filled */
+  .ci-need { @apply bg-amber-50 ring-2 ring-amber-400 placeholder:text-amber-700; }
+  /* fields and buttons inside the floating selection bar (dark bar in both themes) */
+  .bar-input { @apply rounded-md border-0 bg-white/10 px-2.5 py-1.5 text-sm text-white ring-1 ring-inset ring-white/20 placeholder:text-white/50 focus:outline-none focus:ring-2 focus:ring-white/60; color-scheme: dark; }
+  .bar-input option { @apply bg-slate-900 text-white; }
+  .bar-btn { @apply rounded-lg bg-white/10 px-3 py-1.5 font-medium text-white ring-1 ring-inset ring-white/15 hover:bg-white/20 disabled:opacity-40; }
+  .bar-btn-primary { @apply bg-white text-slate-900 ring-0 hover:bg-slate-100; }
+  .bar-btn-go { @apply bg-emerald-600 text-white ring-0 hover:bg-emerald-700; }
+  .ci-file, .field input[type="file"] { @apply block w-full text-xs text-slate-500 file:mr-2 file:cursor-pointer file:rounded-md file:border-0 file:bg-slate-100 file:px-2.5 file:py-1.5 file:text-xs file:font-medium file:text-slate-700 hover:file:bg-slate-200; }
+  .tbl { @apply w-full text-left text-sm; }
+  .tbl thead th { @apply sticky top-0 z-[1] whitespace-nowrap border-b border-slate-200 bg-slate-50 px-4 py-3 text-[11px] font-semibold uppercase tracking-[0.09em] text-slate-500; }
+  .tbl td { @apply border-b border-slate-100 px-4 py-3.5 align-top; }
+  .tbl tbody tr:last-child td { @apply border-b-0; }
+  .tbl tbody tr:not(.sel):not(.chg):hover td { background-color: #f8fafc; }
+  .tbl tbody tr.sel td { background-color: #fdf1f3; }
+  .tbl tbody tr.chg td { background-color: #fffaeb; }
+  .card { @apply rounded-2xl bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] ring-1 ring-slate-200; }
+  .num { @apply tabular-nums; }
+  .chk { @apply h-4 w-4 rounded border-slate-300 accent-brand; }
+}
+
+/* ---------- Dark theme (switch in the top bar; remembered in the firm_theme cookie) ---------- */
+html.dark { color-scheme: dark; }
+html.dark body { background: #0b0b0c; color: #e7e7ea; }
+html.dark .page-glow { background-image: radial-gradient(1200px 260px at 100% 0%, rgba(200,16,46,0.16), transparent 70%); }
+html.dark .bg-white, html.dark .bg-white\/95, html.dark .card { background-color: #141416 !important; }
+html.dark .bg-slate-50, html.dark .bg-slate-50\/70, html.dark .bg-\[\#f6f6f7\] { background-color: #1b1b1e !important; }
+html.dark .bg-slate-100 { background-color: #232327 !important; }
+html.dark .hover\:bg-slate-50:hover, html.dark .hover\:bg-slate-100:hover, html.dark .tbl tbody tr:hover td { background-color: #232327 !important; }
+html.dark .bg-brand-light, html.dark .bg-brand-light\/50, html.dark .tbl tbody tr.sel td { background-color: rgba(200,16,46,0.18) !important; }
+html.dark .text-slate-900, html.dark .text-slate-800 { color: #f2f2f4 !important; }
+html.dark .text-slate-700, html.dark .text-slate-600 { color: #c9c9cf !important; }
+html.dark .text-slate-500, html.dark .text-slate-400 { color: #8e8e96 !important; }
+html.dark .border-slate-200, html.dark .border-slate-100, html.dark .border-slate-300, html.dark .divide-slate-100 > * + * { border-color: #2a2a2f !important; }
+html.dark .ring-slate-200, html.dark .ring-slate-300, html.dark .ring-slate-900\/5, html.dark .ring-slate-900\/10 { --tw-ring-color: #2e2e34 !important; }
+html.dark .field input, html.dark .field select, html.dark .field textarea, html.dark .input, html.dark .ci, html.dark input[type=search] { background-color: #1b1b1e !important; color: #e7e7ea; --tw-ring-color: #34343a; }
+html.dark .btn-secondary { background-color: #1b1b1e; color: #e7e7ea; --tw-ring-color: #34343a; }
+html.dark .btn-secondary:hover { background-color: #26262b; }
+html.dark .btn-danger-outline { background-color: transparent; }
+html.dark .kbd { background-color: #232327; border-color: #34343a; }
+/* soft status colours: darker fills, lighter text */
+html.dark .bg-emerald-50 { background-color: rgba(16,185,129,0.12) !important; } html.dark .text-emerald-700, html.dark .text-emerald-600 { color: #5ee0a8 !important; } html.dark .ring-emerald-200 { --tw-ring-color: rgba(16,185,129,0.35) !important; }
+html.dark .bg-red-50 { background-color: rgba(239,68,68,0.12) !important; } html.dark .text-red-700, html.dark .text-red-600 { color: #ff8a8a !important; } html.dark .ring-red-200 { --tw-ring-color: rgba(239,68,68,0.35) !important; }
+html.dark .bg-amber-50 { background-color: rgba(245,158,11,0.12) !important; } html.dark .text-amber-800, html.dark .text-amber-700, html.dark .text-amber-900 { color: #f6c35b !important; } html.dark .ring-amber-200, html.dark .border-amber-200, html.dark .border-amber-300 { --tw-ring-color: rgba(245,158,11,0.35) !important; border-color: rgba(245,158,11,0.35) !important; }
+html.dark .bg-sky-50 { background-color: rgba(14,165,233,0.12) !important; } html.dark .text-sky-700 { color: #7cc8f5 !important; } html.dark .ring-sky-200 { --tw-ring-color: rgba(14,165,233,0.35) !important; }
+html.dark .bg-violet-50 { background-color: rgba(139,92,246,0.14) !important; } html.dark .text-violet-700 { color: #c4b1ff !important; } html.dark .ring-violet-200 { --tw-ring-color: rgba(139,92,246,0.4) !important; }
+html.dark .bg-indigo-50 { background-color: rgba(99,102,241,0.14) !important; } html.dark .text-indigo-700 { color: #a9adff !important; } html.dark .ring-indigo-200 { --tw-ring-color: rgba(99,102,241,0.4) !important; }
+html.dark .bg-teal-50 { background-color: rgba(20,184,166,0.12) !important; } html.dark .text-teal-700 { color: #5fdccb !important; } html.dark .ring-teal-200 { --tw-ring-color: rgba(20,184,166,0.35) !important; }
+html.dark .hover\:bg-amber-100:hover { background-color: rgba(245,158,11,0.2) !important; }
+html.dark .\!bg-slate-50 { background-color: #1b1b1e !important; }
+html.dark .bg-slate-200, html.dark .bg-slate-300 { background-color: #3a3a41 !important; }
+html.dark .bg-slate-400 { background-color: #5b5b63 !important; }
+html.dark .bg-slate-900:not(.keep-dark) { background-color: #26262b !important; }
+html.dark .bg-emerald-100 { background-color: rgba(16,185,129,0.2) !important; } html.dark .text-emerald-800, html.dark .text-emerald-900 { color: #7eebbd !important; }
+html.dark .bg-amber-50\/50, html.dark .bg-red-50\/50 { background-color: rgba(245,158,11,0.08) !important; }
+html.dark .tbl tbody tr.sel td { background-color: #2a1418 !important; }
+html.dark .tbl tbody tr.chg td { background-color: #29220f !important; }
+html.dark .tbl tbody tr:not(.sel):not(.chg):hover td { background-color: #1d1d21 !important; }
+html.dark .tbl thead th { background-color: #1b1b1e !important; }
+html.dark .ci:disabled { background-color: transparent !important; --tw-ring-color: #2a2a2f !important; color: #6b6b73 !important; }
+html.dark .ci-ok { background-color: rgba(16,185,129,0.14) !important; color: #7eebbd !important; --tw-ring-color: rgba(16,185,129,0.5) !important; }
+html.dark .ci-bad { background-color: rgba(239,68,68,0.14) !important; color: #ffa3a3 !important; --tw-ring-color: rgba(239,68,68,0.5) !important; }
+html.dark .ci-neutral { background-color: #232327 !important; --tw-ring-color: #5b5b63 !important; }
+html.dark .ci-need { background-color: rgba(245,158,11,0.12) !important; --tw-ring-color: rgba(245,158,11,0.7) !important; }
+html.dark .ci-need::placeholder { color: #f6c35b; }
+html.dark input::file-selector-button { background-color: #26262b !important; color: #e7e7ea !important; }
+html.dark input::file-selector-button:hover { background-color: #303036 !important; }
+html.dark .border-red-100, html.dark .border-emerald-200, html.dark .border-red-300 { border-color: rgba(239,68,68,0.3) !important; }
+html.dark .border-emerald-200 { border-color: rgba(16,185,129,0.3) !important; }
+html.dark .hover\:bg-red-50:hover { background-color: rgba(239,68,68,0.14) !important; }
+html.dark .hover\:bg-emerald-50:hover { background-color: rgba(16,185,129,0.14) !important; }
+html.dark .hover\:bg-brand-light:hover { background-color: rgba(200,16,46,0.2) !important; }
+html.dark .bar-input, html.dark .bar-btn { --tw-ring-color: rgba(255,255,255,0.18); }
+html.dark .bar-btn-primary { background-color: #f2f2f4 !important; color: #111 !important; }
+html.dark [role=dialog] .bg-white, html.dark .shadow-xl { background-color: #17171a !important; }
+html.dark .bg-slate-900\/40 { background-color: rgba(0,0,0,0.6) !important; }
+html.dark .shadow-\[1px_0_0_\#f1f5f9\] { box-shadow: 1px 0 0 #2a2a2f !important; }
+html.dark ::placeholder { color: #6b6b73; }
+html.dark .text-brand { color: #ff5c70 !important; }
+html.dark .bg-brand .text-brand, html.dark .bg-brand.text-brand { color: #fff !important; }

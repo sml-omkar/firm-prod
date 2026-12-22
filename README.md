@@ -1,0 +1,72 @@
+# FIRM – Fleet Exit Cycle
+
+Sanghvi Movers' app for deciding what happens to each crane at the end of its life in the fleet: **review → offer to international BUs → or sell / scrap → or claim back for domestic rental**, with the right approver at every step and a full history.
+
+## Run it on a laptop (5 minutes)
+
+You need **Node.js 20 or 22** (https://nodejs.org). Nothing else – the database is built in.
+
+```bash
+npm install
+cp .env.example .env          # on Windows: copy .env.example .env
+npm run db:setup              # creates the database and 17 demo users
+npm run db:demo               # optional: a sample cycle with 24 cranes at different stages
+npm run dev                   # open http://localhost:3100
+```
+
+On the sign-in page, click any **demo account** (FP&A, Domestic Sales, Maintenance, Strategy, the three BUs, Marketing, Insurance, Treasury, Crane Sales, SCM (scrap), SCM Head, CBO, CSO, MD, CEO, Administrator). All demo users have the password `firm-demo-2026`.
+
+**A first run through:** sign in as FP&A → Cycles → create a cycle → *Download template*, fill a few cranes, upload → *Check file* → *Import*. Then Sales and Maintenance review; as soon as both are done the route is applied automatically, and each crane appears on the dashboard of whoever must act next.
+
+Start again from empty: `npm run db:reset` (then `npm run db:demo` for sample cranes again).
+
+**Bulk upload (every role):** *Bulk upload* in the menu lists the actions for your role. Download an Excel pre-filled with the cranes waiting for you, fill the yellow columns, upload, check the preview, apply – each row is saved or rejected with the reason. Documents (load charts, catalogues, RCs) can be dropped in bulk with files named by Equipment ID, e.g. `SML-1001.pdf`.
+
+**Bulk worklists:** each person's "My actions" page is a table they can fill for many cranes at once – Sales (marketable / not), Maintenance (condition, readings, load chart), Strategy (offer to BUs), Marketing (catalogues), Insurance (RCs), Treasury (NOC), SCM Head / CEO / MD (prices). Select rows and use "Apply to selected" to fill the same value; only changed rows are saved, and any row with a problem is listed by crane ID while the others save.
+
+## Check it works
+
+```bash
+npm test          # 47 automated tests: whole flow, access control, and the bugs found in the old FIRM
+npm run build     # production build
+```
+
+## Put it on a server (production)
+
+1. **Database:** a PostgreSQL 14+ database. Set `DATABASE_URL=postgres://user:pass@host:5432/firm` in `.env`.
+2. **Secrets:** set `SESSION_SECRET` to a long random string (`openssl rand -hex 32`).
+3. **Demo off:** `DEMO_MODE=false`, and set `ADMIN_EMAIL` / `ADMIN_PASSWORD` for the first administrator. The administrator then adds real people under *Users*.
+4. **HTTPS:** run FIRM behind Nginx / IIS / a load balancer with a certificate (e.g. `https://firm.sanghvimovers.com`), and set `COOKIE_SECURE=true`, `ENABLE_HSTS=true`. Don't expose port 3100 directly.
+5. **Files:** `UPLOAD_DIR` must be on a disk that is backed up (with the database).
+6. Run:
+   ```bash
+   npm ci && npm run build && npm run db:setup && npm start
+   ```
+   or with Docker: `docker compose up -d` (includes PostgreSQL; edit the passwords in `docker-compose.yml` and `.env` first).
+
+## SAP
+
+The closing steps are buttons: **Fetch SO** (domestic claim-back rentals only), **Retire in SAP** (sales and scraps) and **Transfer in SAP** (BU awards). Until SAP is connected they run in demo mode (`SAP_MODE=demo`) and produce sample document numbers. Your developer connects SAP in `src/lib/sap.ts` – see HANDOVER.md.
+
+## Settings that matter
+
+Administrator → *Settings*: Old Fleet age (15 y), RG thresholds (util ≥ 45 %, yield ≥ 1.5 %), CEO band (15 %), CSO yield threshold (1.0 %), BU reply window (20 days), rental SO deadline (15 days), minimum quotes, FX rates.
+
+See **HANDOVER.md** for how the code is organised and what to build next (SSO, SAP, e-mail alerts).
+
+## Deploying on AWS
+
+One EC2 server (Node.js 22, pm2) behind an Application Load Balancer with an ACM certificate (HTTPS 443 → port 3100, health check `/login`), Amazon RDS for PostgreSQL 16, and a separate EBS volume for `UPLOAD_DIR`. Keep to one app server, because uploads live on its disk.
+
+RDS needs TLS: download the CA bundle and set `DATABASE_SSL_CA`:
+
+```bash
+sudo mkdir -p /etc/firm
+sudo curl -o /etc/firm/rds-global-bundle.pem https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
+# .env
+DATABASE_URL=postgres://firm:<password>@<rds-endpoint>:5432/firm
+DATABASE_SSL_CA=/etc/firm/rds-global-bundle.pem
+```
+
+Backups: RDS automated backups + an AWS Backup plan for the uploads volume. Port 3100 must only be reachable from the load balancer.
+
