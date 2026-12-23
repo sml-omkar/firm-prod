@@ -79,7 +79,7 @@ export default async function CyclePage({ params, searchParams }: { params: Prom
         );
       })()}
 
-      <Card title="Routes set automatically" sub="Set as soon as the required Sales (NRG) and Maintenance reviews finish. Young RG cranes close as Not in FIRM only when Maintenance marks them deployable. FP&A can change a route on the crane page or via Bulk upload → Change route." className="mb-6">
+      <Card title="Routes set automatically" sub="Set as soon as the required Sales (NRG) and Maintenance reviews finish. BU-routed cranes complete these documents before Strategy. Young RG cranes close as Not in FIRM only when Maintenance marks them deployable. FP&A can change a route on the crane page or via Bulk upload → Change route." className="mb-6">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[["Under review", n("IN_REVIEW"), "IN_REVIEW"], ["Offer to BUs", routes.BU, ""], ["Sale / scrap", routes.SALE, ""], ["Retained in fleet", routes.KEEP, ""]].map(([l, v]) => (
             <div key={String(l)} className="rounded-xl border border-slate-200 px-4 py-3"><div className="text-xs text-slate-500">{l}</div><div className="mt-1 text-xl font-semibold num">{v}</div></div>))}

@@ -112,7 +112,7 @@ export function SalesGrid({ rows }: { rows: RegisterRow[] }) {
   const missing = rows.filter((r) => needsReason(r) && g.v(r.id, "note").trim().length < 5);
   return (
     <Shell excel="sales-review" action={act.salesGridAction}
-      validate={() => (missing.length ? `Give a reason (5+ characters) for changing ${missing.map((r) => r.equipmentId).join(", ")}. Use the reason box on each row, or tick the rows and fill "Reason for change" in the bar.` : null)} title="Sales review – NRG cranes" sub="Can Domestic Sales rent the crane in the coming months? The route is set automatically once Maintenance has also reviewed." count={rows.length} submit={`Save reviews${g.nChanged ? ` (${g.nChanged})` : ""}`}
+      validate={() => (missing.length ? `Give a reason (5+ characters) for changing ${missing.map((r) => r.equipmentId).join(", ")}. Use the reason box on each row, or tick the rows and fill "Reason for change" in the bar.` : null)} title="Sales review – NRG cranes" sub="Can Business Team rent the crane in the coming months? The route is set automatically once Maintenance has also reviewed." count={rows.length} submit={`Save reviews${g.nChanged ? ` (${g.nChanged})` : ""}`}
       bar={<SelectionBar count={g.sel.size} onClear={g.clear}>
         <button type="button" className="bar-btn" onClick={() => { g.applySel({ m: "no", months: "", note: bnote }); g.clear(); setBnote(""); }}>Not marketable</button>
         <span className="flex items-center gap-1.5 rounded-lg bg-white/10 py-1 pl-3 pr-1">
@@ -169,7 +169,7 @@ export function MaintGrid({ rows }: { rows: RegisterRow[] }) {
   const anyDone = shown.some((r) => r.x.maintDeployable !== null);
   return (
     <Shell excel="maint-review" docs action={act.maintGridAction}
-      validate={() => (missing.length ? `Give a reason (5+ characters) for changing ${missing.map((r) => r.equipmentId).join(", ")}. Use the "Reason for change" column, or tick the rows and fill it in the bar.` : null)} title="Maintenance review" sub="Condition, readings and load chart. A load chart already on file from an earlier cycle is reused." count={rows.length} submit={`Save reviews${g.nChanged ? ` (${g.nChanged})` : ""}`}
+      validate={() => (missing.length ? `Give a reason (5+ characters) for changing ${missing.map((r) => r.equipmentId).join(", ")}. Use the "Reason for change" column, or tick the rows and fill it in the bar.` : null)} title="Maintenance review" sub="Condition and readings. Load chart is optional; an existing chart remains available for reference." count={rows.length} submit={`Save reviews${g.nChanged ? ` (${g.nChanged})` : ""}`}
       bar={<SelectionBar count={g.sel.size} onClear={g.clear}>
         <select className="bar-input" value={b.d} onChange={(e) => setB({ ...b, d: e.target.value })} aria-label="Condition"><option value="">Condition</option><option value="yes">Deployable</option><option value="no">Non-Deployable</option></select>
         <input className="bar-input" type="date" max={today()} value={b.date} onChange={(e) => setB({ ...b, date: e.target.value })} aria-label="Reading date" />

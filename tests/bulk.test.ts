@@ -72,7 +72,12 @@ describe("bulk by Excel", () => {
     });
     const token = await bulk.previewBulk(m, "maint-review", file);
     expect(await bulk.applyBulk(m, token)).toEqual({ ok: 1, failed: 0 });
-    expect((await craneByEq(db, "M1")).stage).toBe("OFFERED"); // routed automatically
+    const c = await craneByEq(db, "M1");
+    expect(c.stage).toBe("DOCUMENTS");
+    await wf.addCatalogue(await as(db, "MARKETING"), c.id, [png()]);
+    await wf.addRc(await as(db, "INSURANCE"), c.id, pdf());
+    await wf.nocDecide(await as(db, "TREASURY"), c.id, true);
+    expect((await craneByEq(db, "M1")).stage).toBe("OFFERED");
   });
 
   it("SCM quotes by Excel: add and send; approver picked from price", async () => {

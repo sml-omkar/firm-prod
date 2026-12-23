@@ -29,6 +29,9 @@ async function scenario() {
   const v2 = await craneByEq(db, "V2");
   await wf.claimBack(sales, v2.id, { customer: "L&T", rate: 400000, months: 6, expectedSoDate: plusDays(5), reason: "Metro project needs it" });
   const v3 = await craneByEq(db, "V3");
+  await wf.addCatalogue(await as(db, "MARKETING"), v3.id, [png()]);
+  await wf.addRc(await as(db, "INSURANCE"), v3.id, pdf());
+  await wf.nocDecide(await as(db, "TREASURY"), v3.id, true);
   await wf.offerToBus(await as(db, "STRATEGY"), v3.id, ["BU1"]);
   await wf.submitBid(await as(db, "BU", "BU1"), v3.id, { interested: true, currency: "USD", rate: 900, months: 12, startDate: plusDays(3), customer: "Adani" });
   return { v1: v1.id, v2: v2.id, v3: v3.id };

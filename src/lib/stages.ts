@@ -8,7 +8,7 @@ export type Stage = (typeof STAGES)[number];
 export const STAGE_LABEL: Record<Stage, string> = {
   IN_REVIEW: "Under review",
   OFFERED: "BU offer",
-  DOCUMENTS: "Sale documents",
+  DOCUMENTS: "Documents",
   FOR_SALE: "Finding buyer",
   AWAITING_APPROVAL: "Pending approval",
   CLOSING: "Closing",
@@ -18,7 +18,7 @@ export const STAGE_LABEL: Record<Stage, string> = {
 export const STAGE_HELP: Record<Stage, string> = {
   IN_REVIEW: "Sales reviews NRG cranes; Maintenance reviews every crane. Routing is set automatically when the required reviews are complete.",
   OFFERED: "Strategy offers the crane to international BUs, BUs bid, Strategy awards.",
-  DOCUMENTS: "Marketing catalogue, Insurance RC and Treasury NOC are collected before the crane can be sold.",
+  DOCUMENTS: "Marketing catalogue, Insurance RC and Treasury NOC are collected before sale or a BU offer.",
   FOR_SALE: "SCM collects buyer quotes (or scrap quotes) and sends the best one for approval.",
   AWAITING_APPROVAL: "Waiting for a decision: price (SCM Head / CEO / MD), BU award (CSO) or claim-back (CBO).",
   CLOSING: "Approved – FIRM posts the asset retirement or transfer to SAP (claim-backs: fetch the rental SO) to close the crane.",

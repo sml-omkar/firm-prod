@@ -43,6 +43,9 @@ describe("Available from", () => {
     const c = await craneByEq(db, "A1");
     await wf.salesReview(await as(db, "SALES"), c.id, { marketable: false });
     await wf.maintReview(await as(db, "MAINTENANCE"), c.id, maintOk() as never);
+    await wf.addCatalogue(await as(db, "MARKETING"), c.id, [png()]);
+    await wf.addRc(await as(db, "INSURANCE"), c.id, pdf());
+    await wf.nocDecide(await as(db, "TREASURY"), c.id, true);
     await wf.offerToBus(await as(db, "STRATEGY"), c.id, ["BU1"]);
     await expect(wf.submitBid(await as(db, "BU", "BU1"), c.id, { interested: true, currency: "USD", rate: 900, months: 12, startDate: plusDays(3), customer: "Adani" }))
       .rejects.toThrow(/available from/);

@@ -14,6 +14,11 @@ async function routed(id: string, deployable: boolean, extra = {}) {
   const c = await craneByEq(db, id);
   await wf.salesReview(await as(db, "SALES"), c.id, { marketable: false });
   await wf.maintReview(await as(db, "MAINTENANCE"), c.id, maintOk(deployable ? {} : { deployable: false, reason: "Engine seized" }) as never);
+  if (deployable) {
+    await wf.addCatalogue(await as(db, "MARKETING"), c.id, [png()]);
+    await wf.addRc(await as(db, "INSURANCE"), c.id, pdf());
+    await wf.nocDecide(await as(db, "TREASURY"), c.id, true);
+  }
   return craneByEq(db, id);
 }
 

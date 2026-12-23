@@ -54,7 +54,7 @@ export const SPECS: Spec[] = [
     eligible: async (a) => (await open(a)).filter((r) => r.stage === "IN_REVIEW" && !r.x.rg),
     info: [INFO.model, INFO.type, INFO.yom, INFO.yld, INFO.util, INFO.loc, INFO.maint, { header: "Reviewed already?", value: (r) => (r.x.salesMarketable === null ? "No" : "Yes"), width: 12 }],
     inputs: [
-      { key: "decision", header: "Marketable?", kind: "choice", options: ["Marketable", "Not marketable"], required: true, help: "Can Domestic Sales rent it in the coming months?" },
+      { key: "decision", header: "Marketable?", kind: "choice", options: ["Marketable", "Not marketable"], required: true, help: "Can Business Team rent it in the coming months?" },
       { key: "months", header: "Expected rental (months)", kind: "number", help: "Needed if Marketable" },
       { key: "note", header: "Note / reason for change", kind: "text", help: "Required when you change a crane you already reviewed", width: 34 },
     ],
@@ -68,9 +68,9 @@ export const SPECS: Spec[] = [
   },
   {
     key: "maint-review", roles: ["MAINTENANCE"], title: "Maintenance review", verb: "Review",
-    description: "Condition, readings and location per crane. Upload load charts first (bulk documents) – one already on file is reused. Cranes you already reviewed are listed pre-filled: change what is needed and give a reason, or leave the row as it is.",
+    description: "Condition, readings and location per crane. Load charts are optional and can be uploaded separately as bulk documents. Cranes you already reviewed are listed pre-filled: change what is needed and give a reason, or leave the row as it is.",
     eligible: async (a) => (await open(a)).filter((r) => r.stage === "IN_REVIEW"),
-    info: [INFO.model, INFO.type, INFO.yom, { header: "Load chart on file", value: (r) => (r.x.hasLoadChart ? "Yes" : "NO – upload first"), width: 16 }, { header: "Reviewed already?", value: (r) => (r.x.maintDeployable === null ? "No" : "Yes"), width: 12 }],
+    info: [INFO.model, INFO.type, INFO.yom, { header: "Load chart on file", value: (r) => (r.x.hasLoadChart ? "Yes" : "No"), width: 16 }, { header: "Reviewed already?", value: (r) => (r.x.maintDeployable === null ? "No" : "Yes"), width: 12 }],
     inputs: [
       { key: "condition", header: "Condition", kind: "choice", options: ["Deployable", "Non-Deployable"], required: true, help: "" },
       { key: "reason", header: "Reason (if Non-Deployable)", kind: "text", help: "Required for Non-Deployable", width: 30 },

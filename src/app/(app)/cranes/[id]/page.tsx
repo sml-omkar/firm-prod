@@ -83,7 +83,7 @@ function ActionPanel({ a, d }: { a: Actor; d: Detail }) {
   if (stage === "IN_REVIEW") {
     if (a.role === "SALES" && !c.rg) forms.push(
       <ActionForm key="sales" action={act.salesReviewAction} hidden={h} submit={c.salesMarketable === null ? "Save review" : "Change review"}>
-        <p className="text-sm text-slate-600">Can Domestic Sales rent this crane out in the coming months?</p>
+        <p className="text-sm text-slate-600">Can Business Team rent this crane out in the coming months?</p>
         <div className="flex gap-4 text-sm">
           <label className="flex items-center gap-2"><input type="radio" name="marketable" value="yes" required defaultChecked={c.salesMarketable === true} /> Marketable</label>
           <label className="flex items-center gap-2"><input type="radio" name="marketable" value="no" defaultChecked={c.salesMarketable === false} /> Not marketable</label>
@@ -110,7 +110,7 @@ function ActionPanel({ a, d }: { a: Actor; d: Detail }) {
             <label className="field"><span>State</span><input name="state" required maxLength={40} defaultValue={c.state ?? ""} /></label>
             <label className="field"><span>Location type</span><select name="locationType" required defaultValue={c.locationType ?? ""}><option value="">Choose</option>{LOCATION_TYPES.map((x) => <option key={x}>{x}</option>)}</select></label>
             <label className="field"><span>Working status</span><select name="workingStatus" required defaultValue={c.workingStatus ?? ""}><option value="">Choose</option>{WORKING_STATUS.map((x) => <option key={x}>{x}</option>)}</select></label>
-            <label className="field sm:col-span-2"><span>Load chart (PDF / image){hasChart ? " – on file, attach only to replace" : ""}</span><input name="loadChart" type="file" accept=".pdf,.png,.jpg,.jpeg" required={!hasChart} /></label>
+            <label className="field sm:col-span-2"><span>Load chart (PDF / image, optional){hasChart ? " – on file, attach only to replace" : ""}</span><input name="loadChart" type="file" accept=".pdf,.png,.jpg,.jpeg" /></label>
           </div>
           {c.maintDeployable !== null && <label className="field"><span>Reason for change</span><input name="changeNote" required maxLength={300} /></label>}
         </ActionForm>);
@@ -146,7 +146,7 @@ function ActionPanel({ a, d }: { a: Actor; d: Detail }) {
       </ActionForm>);
     forms.push(
       <details key="decline" className="text-sm"><summary className="cursor-pointer text-slate-600">Don&apos;t transfer – send to sale instead</summary>
-        <ActionForm className="mt-3" action={act.declineOfferAction} hidden={h} submit="Send to sale" tone="danger" confirm="Close the BU offer and send this crane to Documents for sale? Open bids will be closed.">
+        <ActionForm className="mt-3" action={act.declineOfferAction} hidden={h} submit="Send to sale" tone="danger" confirm="Close the BU offer and apply the sale route? Open bids will be closed.">
           <label className="field"><span>Reason</span><input name="reason" required minLength={5} maxLength={300} /></label>
         </ActionForm>
       </details>);

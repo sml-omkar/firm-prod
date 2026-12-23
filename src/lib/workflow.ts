@@ -220,7 +220,8 @@ export async function commitImport(a: Actor, token: string) {
 // ---------- reviews ----------
 const ROUTE_TEXT = { BU: "Offer to international BUs", SALE: "Sale / scrap", KEEP: "Retain in fleet" } as const;
 export type Route = keyof typeof ROUTE_TEXT;
-const stageFor = (r: Route): Stage => (r === "BU" ? "OFFERED" : r === "SALE" ? "DOCUMENTS" : "CLOSED");
+// BU and sale routes both collect documents before their next stage.
+const stageFor = (r: Route): Stage => (r === "KEEP" ? "CLOSED" : "DOCUMENTS");
 
 /** As soon as Sales (NRG only) and Maintenance are done, the route is applied automatically. FP&A can change it later with a reason. */
 async function afterReview(c0: Crane, a: Actor) {
@@ -264,7 +265,7 @@ export async function changeRoute(a: Actor, craneId: number, route: Route, reaso
   if (route !== "BU") await db.update(bids).set({ status: "CLOSED" }).where(and(eq(bids.craneId, c.id), eq(bids.status, "ACTIVE")));
   if (route !== "SALE") await db.update(quotes).set({ status: "CLOSED" }).where(and(eq(quotes.craneId, c.id), eq(quotes.status, "OPEN")));
   await log(c, a, "Route changed by FP&A", `${ROUTE_TEXT[(c.route ?? "BU") as Route]} → ${ROUTE_TEXT[route]} · ${r}`);
-  if (route === "SALE") await afterDocs(c.id, a);
+  if (route !== "KEEP") await afterDocs(c.id, a);
 }
 
 export async function salesReview(a: Actor, craneId: number, input: { marketable: boolean; months?: unknown; note?: unknown }) {
@@ -319,11 +320,7 @@ export async function maintReview(a: Actor, craneId: number, input: {
   const workingStatus = String(input.workingStatus ?? "");
   if (!(WORKING_STATUS as readonly string[]).includes(workingStatus)) throw new RuleError("Choose a working status.");
 
-  const db = await getDb();
-  const hasChart = (await db.select({ id: files.id }).from(files).innerJoin(cranes, eq(files.craneId, cranes.id))
-    .where(and(eq(cranes.equipmentId, c.equipmentId), eq(files.kind, "LOAD_CHART")))).length > 0;
   if (input.loadChart && input.loadChart.bytes.length) await saveFile(c.id, "LOAD_CHART", input.loadChart, a);
-  else if (!hasChart) throw new RuleError("Attach the load chart (PDF or image). It's kept for future cycles.");
 
   await move(c, {
     maintDeployable: input.deployable, maintReason: reason, hours: String(hours), km: km === null ? null : String(km),
@@ -369,7 +366,8 @@ export async function declineOffer(a: Actor, craneId: number, reason: unknown) {
   const db = await getDb();
   await move(c, { route: "SALE", routeReason: r, awardBidId: null }, { stage: "DOCUMENTS" });
   await db.update(bids).set({ status: "CLOSED" }).where(and(eq(bids.craneId, c.id), eq(bids.status, "ACTIVE")));
-  await log(c, a, "Not offered / declined by Strategy", `${r} → Documents for sale`);
+  await log(c, a, "Not offered / declined by Strategy", `${r} → Sale route`);
+  await afterDocs(craneId, a);
 }
 
 export async function submitBid(a: Actor, craneId: number, input: {
@@ -406,7 +404,7 @@ export async function submitBid(a: Actor, craneId: number, input: {
   await log(c, a, input.interested ? "BU bid" : "BU not interested",
     input.interested ? `${buName(a.buCode)} · ${row.currency} ${Number(row.rate).toLocaleString("en-IN")}/month (${inr(row.rateInr as string)}) · ${row.months} months` : `${buName(a.buCode)} · ${row.note}`);
 
-  // Everyone said no -> straight to documents for sale.
+  // Everyone said no -> apply the sale route; completed documents move it forward.
   const active = await db.select().from(bids).where(and(eq(bids.craneId, craneId), eq(bids.status, "ACTIVE")));
   const invited = offeredTo(c);
   const replied = new Set(active.map((b) => b.bu));
@@ -414,7 +412,8 @@ export async function submitBid(a: Actor, craneId: number, input: {
     const fresh = await loadCrane(craneId);
     await move(fresh, { route: "SALE", routeReason: "No BU interested" }, { stage: "DOCUMENTS" });
     await db.update(bids).set({ status: "CLOSED" }).where(and(eq(bids.craneId, craneId), eq(bids.status, "ACTIVE")));
-    await log(c, SYSTEM(a), "No BU interested", "All invited BUs declined → Documents for sale");
+    await log(c, SYSTEM(a), "No BU interested", "All invited BUs declined → Sale route");
+    await afterDocs(craneId, a);
   }
 }
 
@@ -485,8 +484,9 @@ async function afterDocs(id: number, a: Actor) {
   if (c.stage !== "DOCUMENTS") return;
   const d = await docState(id);
   if (d.catalogue && d.rc && d.noc === "APPROVED") {
-    await move(c, {}, { stage: "FOR_SALE" });
-    await log(c, SYSTEM(a), "Documents complete", "Catalogue, RC and NOC done → For sale");
+    const nextStage: Stage = c.route === "BU" ? "OFFERED" : "FOR_SALE";
+    await move(c, {}, { stage: nextStage });
+    await log(c, SYSTEM(a), "Documents complete", `Catalogue, RC and NOC done → ${nextStage === "OFFERED" ? "Strategy / BU offer" : "For sale"}`);
   }
 }
 

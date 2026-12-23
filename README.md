@@ -14,7 +14,7 @@ npm run db:demo               # optional: a sample cycle with 24 cranes at diffe
 npm run dev                   # open http://localhost:3100
 ```
 
-On the sign-in page, click any **demo account** (FP&A, Domestic Sales, Maintenance, Strategy, the three BUs, Marketing, Insurance, Treasury, Crane Sales, SCM (scrap), SCM Head, CBO, CSO, MD, CEO, Administrator). All demo users have the password `firm-demo-2026`.
+On the sign-in page, click any **demo account** (FP&A, Business Team, Maintenance, Strategy, the three BUs, Marketing, Insurance, Treasury, Crane Sales, SCM (scrap), SCM Head, CBO, CSO, MD, CEO, Administrator). All demo users have the password `firm-demo-2026`.
 
 **A first run through:** sign in as FP&A → Cycles → create a cycle → *Download template*, fill a few cranes, upload → *Check file* → *Import*. Then Sales and Maintenance review; as soon as both are done the route is applied automatically, and each crane appears on the dashboard of whoever must act next.
 
@@ -22,12 +22,12 @@ Start again from empty: `npm run db:reset` (then `npm run db:demo` for sample cr
 
 **Bulk upload (every role):** *Bulk upload* in the menu lists the actions for your role. Download an Excel pre-filled with the cranes waiting for you, fill the yellow columns, upload, check the preview, apply – each row is saved or rejected with the reason. Documents (load charts, catalogues, RCs) can be dropped in bulk with files named by Equipment ID, e.g. `SML-1001.pdf`.
 
-**Bulk worklists:** each person's "My actions" page is a table they can fill for many cranes at once – Sales (marketable / not), Maintenance (condition, readings, load chart), Strategy (offer to BUs), Marketing (catalogues), Insurance (RCs), Treasury (NOC), SCM Head / CEO / MD (prices). Select rows and use "Apply to selected" to fill the same value; only changed rows are saved, and any row with a problem is listed by crane ID while the others save.
+**Bulk worklists:** each person's "My actions" page is a table they can fill for many cranes at once – Sales (marketable / not), Maintenance (condition, readings; load chart optional), Strategy (offer to BUs), Marketing (catalogues), Insurance (RCs), Treasury (NOC), SCM Head / CEO / MD (prices). Select rows and use "Apply to selected" to fill the same value; only changed rows are saved, and any row with a problem is listed by crane ID while the others save.
 
 ## Check it works
 
 ```bash
-npm test          # 47 automated tests: whole flow, access control, and the bugs found in the old FIRM
+npm test          # 62 automated tests: whole flow, access control, and the bugs found in the old FIRM
 npm run build     # production build
 ```
 

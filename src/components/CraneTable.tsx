@@ -33,7 +33,7 @@ const maintInfo: Col = { key: "maint", label: "Condition · readings", cell: (r)
     {r.x.maintDeployable === null ? <Pill tone="amber">Not reviewed</Pill> : r.x.maintDeployable ? <Pill tone="green">Deployable</Pill> : <Pill tone="red">Non-Deployable</Pill>}
     {r.x.maintReason && <div className="mt-1 max-w-[220px] text-slate-500">{r.x.maintReason}</div>}
     {r.x.hours !== null && <div className="mt-1 num text-slate-600">{r.x.hours.toLocaleString("en-IN")} h{r.x.km !== null ? ` · ${r.x.km.toLocaleString("en-IN")} km` : ""}{r.x.readingDate ? ` · ${fmtDate(r.x.readingDate)}` : ""}</div>}
-    <div className="mt-1 text-slate-500">Load chart {r.x.hasLoadChart ? "✓" : "missing"}</div>
+    <div className="mt-1 text-slate-500">Load chart {r.x.hasLoadChart ? "✓ on file" : "optional"}</div>
   </div>) };
 const mpp: Col = { key: "mpp", label: "MPP · MRP · WDV", right: true, cell: (r) => <div className="num text-xs leading-relaxed"><div className="text-sm font-medium text-slate-800">{inr(r.x.saleBenchmark)}</div>
   <div className="text-slate-500">MPP {inr(r.x.mpp)} · MRP {inr(r.x.mrp)}</div>{r.x.wdv !== null && <div className="text-slate-500">WDV {inr(r.x.wdv)}</div>}</div> };

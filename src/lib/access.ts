@@ -100,7 +100,7 @@ export function subStatus(c: CraneRow & { rentalDue?: string | null }, docs?: Pe
     if (r === "BU" && ["DOCUMENTS", "FOR_SALE", "AWAITING_APPROVAL"].includes(c.stage)) return "Going to sale – you can claim it back";
     switch (c.stage as Stage) {
       case "OFFERED": return r === "BU" ? "Offer open" : "With Strategy – offer to international BUs";
-      case "DOCUMENTS": if (!docTeam) return "Collecting sale documents"; break;
+      case "DOCUMENTS": if (!docTeam) return "Collecting documents"; break;
       case "FOR_SALE": return c.saleMode === "SCRAP" ? "With SCM – scrap" : "With Crane Sales – finding a buyer";
       case "AWAITING_APPROVAL": if (!ownClaim) return "Pending management approval"; break;
       case "CLOSING": if (!ownClaim) return r === "BU" ? "Transfer being recorded" : "Being closed"; break;
@@ -122,7 +122,7 @@ export function subStatus(c: CraneRow & { rentalDue?: string | null }, docs?: Pe
       return `${got} of ${n} BUs replied · closes in ${left} day${left === 1 ? "" : "s"}`;
     }
     case "DOCUMENTS": {
-      if (!docs) return "Collecting sale documents";
+      if (!docs) return "Collecting documents";
       if (docs.noc === "REJECTED") return `NOC on hold${ctx.nocComment ? ` – ${ctx.nocComment}` : ""}`;
       const missing = [!docs.catalogue && "catalogue", !docs.rc && "RC", docs.noc !== "APPROVED" && "NOC"].filter(Boolean) as string[];
       return missing.length ? `Waiting for ${missing.join(", ")}` : "Documents complete";

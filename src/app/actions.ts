@@ -129,7 +129,7 @@ export async function offerAction(_: FormState, f: FormData) {
   return run(async () => { await wf.offerToBus(await requireActor(), id(f), f.getAll("bus").map(String), Number(str(f, "days")) || undefined); return "Offer sent."; });
 }
 export async function declineOfferAction(_: FormState, f: FormData) {
-  return run(async () => { await wf.declineOffer(await requireActor(), id(f), str(f, "reason")); return "Moved to Documents for sale."; });
+  return run(async () => { await wf.declineOffer(await requireActor(), id(f), str(f, "reason")); return "Sale route applied."; });
 }
 export async function bidAction(_: FormState, f: FormData) {
   return run(async () => {

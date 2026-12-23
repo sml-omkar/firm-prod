@@ -98,22 +98,30 @@ describe("reviews and finalise", () => {
     await review("E1");                         // old → BU
     await review("E2", { marketable: true });   // young NRG, Sales can rent → keep
     await review("E3", { deployable: false });  // non-deployable → sale
-    await review("E4");                         // old RG → BU
+    await review("E4");                         // old RG → BU, documents first
+    expect((await craneByEq(db, "E1")).stage).toBe("DOCUMENTS");
+    expect((await craneByEq(db, "E4")).stage).toBe("DOCUMENTS");
+    await completeDocs((await craneByEq(db, "E1")).id);
+    await completeDocs((await craneByEq(db, "E4")).id);
     expect((await craneByEq(db, "E1")).stage).toBe("OFFERED");
     expect((await craneByEq(db, "E4")).stage).toBe("OFFERED");
     expect((await craneByEq(db, "E3")).stage).toBe("DOCUMENTS");
     expect((await craneByEq(db, "E2")).outcome).toBe("KEPT");
   });
 
-  it("Non-deployable needs a reason; future reading date blocked; first review needs a load chart", async () => {
+  it("Non-deployable needs a reason; invalid readings/hours blocked; load chart is optional", async () => {
     const cy = await newCycle();
-    await load(cy.id, [oldNrg("F1")]);
+    await load(cy.id, [oldNrg("F1"), oldNrg("F2")]);
     const c = await craneByEq(db, "F1");
     const m = await as(db, "MAINTENANCE");
     await expect(wf.maintReview(m, c.id, maintOk({ deployable: false }) as never)).rejects.toThrow(/Reason/);
     await expect(wf.maintReview(m, c.id, maintOk({ readingDate: plusDays(3) }) as never)).rejects.toThrow(/future/);
-    await expect(wf.maintReview(m, c.id, maintOk({ loadChart: null }) as never)).rejects.toThrow(/load chart/);
     await expect(wf.maintReview(m, c.id, maintOk({ hours: -5 }) as never)).rejects.toThrow(/Hours/);
+    await wf.maintReview(m, c.id, maintOk({ loadChart: null }) as never);
+    expect((await craneByEq(db, "F1")).maintDeployable).toBe(true);
+    const c2 = await craneByEq(db, "F2");
+    await wf.maintReview(m, c2.id, maintOk({ deployable: false, reason: "Engine seized", loadChart: null }) as never);
+    expect((await craneByEq(db, "F2")).maintDeployable).toBe(false);
   });
 
   it("FP&A can change an automatic route with a reason, until a BU has bid", async () => {
@@ -128,6 +136,7 @@ describe("reviews and finalise", () => {
     expect((await craneByEq(db, "G1")).stage).toBe("DOCUMENTS");
     await wf.changeRoute(fp, c.id, "BU", "BU2 asked for this model");
     const g = await craneByEq(db, "G1");
+    await completeDocs(g.id);
     await wf.offerToBus(await as(db, "STRATEGY"), g.id, ["BU1"]);
     await wf.submitBid(await as(db, "BU", "BU1"), g.id, { interested: true, currency: "USD", rate: 900, months: 6, startDate: plusDays(3), customer: "Port project" });
     await expect(wf.changeRoute(fp, g.id, "KEEP", "Keep it after all")).rejects.toThrow(/already bid/);
@@ -148,6 +157,7 @@ describe("BU offer, award, CSO, transfer", () => {
     await load(cy.id, [oldNrg("H1")]);
     await review("H1");
     const c = await craneByEq(db, "H1");
+    await completeDocs(c.id);
     await wf.offerToBus(await as(db, "STRATEGY"), c.id, ["BU1", "BU2", "BU3"]);
     return c;
   }
@@ -186,10 +196,19 @@ describe("BU offer, award, CSO, transfer", () => {
     await expect(wf.submitBid(bu, c.id, { interested: false })).rejects.toThrow(/Reason/);
   });
 
-  it("all BUs not interested → Documents automatically", async () => {
+  it("all BUs not interested → Finding buyer automatically after completed documents", async () => {
     const c = await offered();
     for (const b of ["BU1", "BU2", "BU3"]) await wf.submitBid(await as(db, "BU", b), c.id, { interested: false, note: "No demand" });
-    expect((await craneByEq(db, "H1")).stage).toBe("DOCUMENTS");
+    expect((await craneByEq(db, "H1")).stage).toBe("FOR_SALE");
+  });
+
+  it("Strategy reroute to sale reuses the completed documents", async () => {
+    const c = await offered();
+    await wf.declineOffer(await as(db, "STRATEGY"), c.id, "No suitable buyer");
+    const rerouted = await craneByEq(db, "H1");
+    expect(rerouted.stage).toBe("FOR_SALE");
+    expect(rerouted.route).toBe("SALE");
+    expect(rerouted.nocStatus).toBe("APPROVED");
   });
 
   it("best bid above threshold → awarded without CSO; transfer closes the crane", async () => {
@@ -232,6 +251,7 @@ describe("BU offer, award, CSO, transfer", () => {
     await load(cy.id, [oldNrg("H9", { sapStatus: "On rent", soNumber: "SO-1", soStart: plusDays(-30), soEnd: plusDays(10) })]);
     await review("H9");
     const c = await craneByEq(db, "H9");
+    await completeDocs(c.id);
     await wf.offerToBus(await as(db, "STRATEGY"), c.id, ["BU1"]);
     await expect(wf.submitBid(await as(db, "BU", "BU1"), c.id, bid(800))).rejects.toThrow(/Earliest start/);
     await wf.submitBid(await as(db, "BU", "BU1"), c.id, bid(800, { startDate: plusDays(12) }));

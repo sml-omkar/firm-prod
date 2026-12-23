@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { type DB } from "@/db";
+import { schema, type DB } from "@/db";
+import { eq as dbEq } from "drizzle-orm";
 import * as wf from "@/lib/workflow";
 import { loadBus } from "@/lib/bus";
 import { craneDetail, listCranes } from "@/lib/queries";
@@ -19,6 +20,9 @@ async function offeredWithBid(eq: string) {
   const c = await craneByEq(db, eq);
   await wf.salesReview(await as(db, "SALES"), c.id, { marketable: false });
   await wf.maintReview(await as(db, "MAINTENANCE"), c.id, maintOk() as never);
+  await wf.addCatalogue(await as(db, "MARKETING"), c.id, [png()]);
+  await wf.addRc(await as(db, "INSURANCE"), c.id, pdf());
+  await wf.nocDecide(await as(db, "TREASURY"), c.id, true);
   await wf.offerToBus(await as(db, "STRATEGY"), c.id, ["BU1", "BU2"]);
   await wf.submitBid(await as(db, "BU", "BU1"), c.id, { interested: true, currency: "INR", rate: 600000, months: 12, startDate: plusDays(5), customer: "NTPC" });
   return c.id;
@@ -28,9 +32,17 @@ async function toForSale(eq: string, docs = true) {
   const c = await craneByEq(db, eq);
   await wf.salesReview(await as(db, "SALES"), c.id, { marketable: false });
   await wf.maintReview(await as(db, "MAINTENANCE"), c.id, maintOk() as never);
+  if (!docs) {
+    // Legacy setup for the claim-back-from-Sale-documents case, before the BU document gate existed.
+    await db.update(schema.cranes).set({ stage: "OFFERED" }).where(dbEq(schema.cranes.id, c.id));
+  } else {
+    await wf.addCatalogue(await as(db, "MARKETING"), c.id, [png()]);
+    await wf.addRc(await as(db, "INSURANCE"), c.id, pdf());
+    await wf.nocDecide(await as(db, "TREASURY"), c.id, true);
+  }
   await wf.offerToBus(await as(db, "STRATEGY"), c.id, ["BU1"]);
   await wf.submitBid(await as(db, "BU", "BU1"), c.id, { interested: false, note: "No project" });
-  if (docs) {
+  if (docs && (await craneByEq(db, eq)).stage === "DOCUMENTS") {
     await wf.addCatalogue(await as(db, "MARKETING"), c.id, [png()]);
     await wf.addRc(await as(db, "INSURANCE"), c.id, pdf());
     await wf.nocDecide(await as(db, "TREASURY"), c.id, true);

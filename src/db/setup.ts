@@ -9,7 +9,7 @@ export const DEMO_PASSWORD = "firm-demo-2026";
 
 export const DEMO_USERS: { name: string; email: string; roles: Role[]; buCode?: string }[] = [
   { name: "FP&A Team", email: "fpna@firm.local", roles: ["FPNA"] },
-  { name: "Domestic Sales", email: "sales@firm.local", roles: ["SALES"] },
+  { name: "Business Team", email: "sales@firm.local", roles: ["SALES"] },
   { name: "Maintenance Team", email: "maintenance@firm.local", roles: ["MAINTENANCE"] },
   { name: "Strategy Team", email: "strategy@firm.local", roles: ["STRATEGY"] },
   { name: "SFRPL", email: "bu1@firm.local", roles: ["BU"], buCode: "BU1" },

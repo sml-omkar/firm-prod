@@ -6,7 +6,7 @@ export type Role = (typeof ROLES)[number];
 
 export const ROLE_LABEL: Record<Role, string> = {
   FPNA: "FP&A",
-  SALES: "Domestic Sales",
+  SALES: "Business Team",
   MAINTENANCE: "Maintenance",
   STRATEGY: "Strategy",
   BU: "International BU",

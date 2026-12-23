@@ -15,7 +15,7 @@ Date: 21-Dec-2026 · Build: final (v9)
 | # | Area | Check | Result | Evidence |
 |---|---|---|---|---|
 | 1 | Navigation | FP&A: home page loads | Pass |  |
-| 2 | Navigation | Domestic Sales: home page loads | Pass |  |
+| 2 | Navigation | Business Team: home page loads | Pass |  |
 | 3 | Navigation | Maintenance: home page loads | Pass |  |
 | 4 | Navigation | Strategy: home page loads | Pass |  |
 | 5 | Navigation | BU – SFRPL: home page loads | Pass |  |
@@ -47,13 +47,13 @@ Date: 21-Dec-2026 · Build: final (v9)
 | 31 | SAP | Crane Sales: Retire in SAP closes the sale | Pass | ✓ Saved 1 crane. |
 | 32 | SAP | SCM: Retire in SAP closes the scrap | Pass | ✓ Saved 1 crane. |
 | 33 | Approvals | CBO approves the claim-back | Pass | ✓ Saved 1 crane. |
-| 34 | SAP | Domestic Sales: Fetch SO closes the claim-back as retained | Pass | ✓ Saved 1 crane. |
+| 34 | SAP | Business Team: Fetch SO closes the claim-back as retained | Pass | ✓ Saved 1 crane. |
 | 35 | Approvals | Treasury holds a NOC with a reason | Pass | ✓ Saved 1 crane. |
 | 36 | Routing | FP&A changes an automatic route (in-app confirm) | Pass | Route changed to Sale / scrap; crane moved to Sale documents |
 | 37 | Dashboard | Pipeline includes Closed | Pass | Closed 6 |
 | 38 | SAP | Closed cranes carry their SAP document numbers | Pass | 4 SAP document numbers on closed cranes |
 | 39 | Access | A BU can't open a crane not offered to it by URL | Pass | /cranes/1 → Not found |
-| 40 | Access | Domestic Sales sees no MPP, WDV or benchmark | Pass | no MPP / WDV / benchmark |
+| 40 | Access | Business Team sees no MPP, WDV or benchmark | Pass | no MPP / WDV / benchmark |
 | 41 | Access | Maintenance status lines have no prices | Pass | neutral status lines |
 | 42 | Access | Administrator lands on Users (no business actions) | Pass | http://localhost:3100/admin/users |
 | 43 | Navigation | Back returns to the filtered list you came from | Pass | http://localhost:3100/cranes?view=all |
@@ -64,13 +64,13 @@ Date: 21-Dec-2026 · Build: final (v9)
 
 ## What was verified end to end
 
-1. FP&A cycle with sample fleet → Domestic Sales bulk review (12 cranes) → Maintenance bulk review with load charts (14 cranes) → routes applied automatically (0 left under review).
+1. FP&A cycle with sample fleet → Business Team bulk review (12 cranes) → Maintenance bulk review with load charts (14 cranes) → routes applied automatically (0 left under review).
 2. Strategy bulk offer (17 cranes) → BU bid → Strategy award → CSO approves the non-best award → Strategy **Transfer in SAP** → closed as Transferred.
 3. Crane Sales sale → CEO approves via the bulk bar → Crane Sales **Retire in SAP** → closed as Sold.
 4. Scrap → SCM Head rejects (reason required) → SCM re-quotes and resends → SCM Head approves → SCM **Retire in SAP** → closed as Scrapped.
-5. Domestic claim-back → CBO approves → Domestic Sales **Fetch SO** → closed as Retained (rented domestically).
+5. Domestic claim-back → CBO approves → Business Team **Fetch SO** → closed as Retained (rented domestically).
 6. Treasury holds a NOC with a reason; FP&A changes an automatic route with a reason.
-7. Access: BU opening another crane by URL → Not found; Domestic Sales sees no MPP / WDV / benchmark; Maintenance sees neutral status lines; Administrator has no business actions.
+7. Access: BU opening another crane by URL → Not found; Business Team sees no MPP / WDV / benchmark; Maintenance sees neutral status lines; Administrator has no business actions.
 
 ## Not in scope of this build (next steps)
 

@@ -5,7 +5,7 @@ import * as wf from "@/lib/workflow";
 import * as bulk from "@/lib/bulk";
 import { loadBus } from "@/lib/bus";
 import { activeBus, buName } from "@/lib/roles";
-import { as, freshDb, workbook, oldNrg, craneByEq, today, plusDays, maintOk } from "./helpers";
+import { as, freshDb, workbook, oldNrg, craneByEq, today, plusDays, pdf, png, maintOk } from "./helpers";
 
 let db: DB;
 beforeEach(async () => { db = await freshDb(); await loadBus(); });
@@ -39,6 +39,9 @@ describe("Business units managed by the administrator", () => {
     const c = await craneByEq(db, "B1");
     await wf.salesReview(await as(db, "SALES"), c.id, { marketable: false });
     await wf.maintReview(await as(db, "MAINTENANCE"), c.id, maintOk() as never);
+    await wf.addCatalogue(await as(db, "MARKETING"), c.id, [png()]);
+    await wf.addRc(await as(db, "INSURANCE"), c.id, pdf());
+    await wf.nocDecide(await as(db, "TREASURY"), c.id, true);
     await wf.offerToBus(await as(db, "STRATEGY"), c.id, ["BU4"]);
     await wf.submitBid(await as(db, "BU", "BU4"), c.id, { interested: true, currency: "USD", rate: 900, months: 12, startDate: plusDays(3), customer: "PDO" });
     // can't deactivate with a live bid
@@ -54,6 +57,9 @@ describe("Business units managed by the administrator", () => {
     const c = await craneByEq(db, "B2");
     await wf.salesReview(await as(db, "SALES"), c.id, { marketable: false });
     await wf.maintReview(await as(db, "MAINTENANCE"), c.id, maintOk() as never);
+    await wf.addCatalogue(await as(db, "MARKETING"), c.id, [png()]);
+    await wf.addRc(await as(db, "INSURANCE"), c.id, pdf());
+    await wf.nocDecide(await as(db, "TREASURY"), c.id, true);
     await expect(wf.offerToBus(await as(db, "STRATEGY"), c.id, ["BU3"])).rejects.toThrow();
   });
 });
