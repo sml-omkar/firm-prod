@@ -78,6 +78,8 @@ export const cranes = pgTable("cranes", {
 
   salesMarketable: boolean("sales_marketable"),
   salesMonths: integer("sales_months"),
+  salesExpectedYieldPct: numeric("sales_expected_yield_pct"),
+  salesExpectedUtilPct: numeric("sales_expected_util_pct"),
   salesNote: text("sales_note"),
   salesBy: text("sales_by"),
   salesAt: timestamp("sales_at", { withTimezone: true }),
@@ -200,7 +202,7 @@ export const claims = pgTable("claims", {
 export const files = pgTable("files", {
   id: serial("id").primaryKey(),
   craneId: integer("crane_id").references(() => cranes.id),
-  kind: text("kind").notNull(), // LOAD_CHART | CATALOGUE | RC | QUOTE
+  kind: text("kind").notNull(), // LOAD_CHART | CATALOGUE | RC | NOC | QUOTE
   name: text("name").notNull(),
   mime: text("mime").notNull(),
   size: integer("size").notNull(),

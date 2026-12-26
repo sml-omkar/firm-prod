@@ -42,12 +42,13 @@ function needText(v: unknown, label: string, min = 1, max = 500): string {
   if (s.length < min) throw new RuleError(min > 1 ? `${label}: at least ${min} characters.` : `${label} is required.`);
   return s;
 }
-function needNumber(v: unknown, label: string, opts: { min?: number; gt?: number; int?: boolean } = {}): number {
+function needNumber(v: unknown, label: string, opts: { min?: number; max?: number; gt?: number; int?: boolean } = {}): number {
   const s = String(v ?? "").replace(/,/g, "").trim();
   const n = Number(s);
   if (s === "" || !Number.isFinite(n)) throw new RuleError(`${label} must be a number.`);
   if (opts.int && !Number.isInteger(n)) throw new RuleError(`${label} must be a whole number.`);
   if (opts.min !== undefined && n < opts.min) throw new RuleError(`${label} must be ${opts.min} or more.`);
+  if (opts.max !== undefined && n > opts.max) throw new RuleError(`${label} must be ${opts.max} or less.`);
   if (opts.gt !== undefined && n <= opts.gt) throw new RuleError(`${label} must be more than ${opts.gt}.`);
   return n;
 }
@@ -90,7 +91,7 @@ async function docState(craneId: number) {
   return { catalogue: fs.some((f) => f.kind === "CATALOGUE"), rc: fs.some((f) => f.kind === "RC"), noc: c?.noc ?? null };
 }
 
-async function saveFile(craneId: number | null, kind: "LOAD_CHART" | "CATALOGUE" | "RC" | "QUOTE", f: { name: string; bytes: Buffer }, a: Actor) {
+async function saveFile(craneId: number | null, kind: "LOAD_CHART" | "CATALOGUE" | "RC" | "NOC" | "QUOTE", f: { name: string; bytes: Buffer }, a: Actor) {
   const { ext, mime } = checkFile(kind, f.name, f.bytes);
   const storedAs = storeBytes(ext, f.bytes);
   const db = await getDb();
@@ -268,7 +269,7 @@ export async function changeRoute(a: Actor, craneId: number, route: Route, reaso
   if (route !== "KEEP") await afterDocs(c.id, a);
 }
 
-export async function salesReview(a: Actor, craneId: number, input: { marketable: boolean; months?: unknown; note?: unknown }) {
+export async function salesReview(a: Actor, craneId: number, input: { marketable: boolean; months?: unknown; expectedYieldPct?: unknown; expectedUtilPct?: unknown; note?: unknown }) {
   needRole(a, "SALES");
   const c = await loadCrane(craneId);
   needStage(c, "IN_REVIEW");
@@ -277,10 +278,18 @@ export async function salesReview(a: Actor, craneId: number, input: { marketable
   const note = cleanText(input.note, 300);
   if (changing && note.length < 5) throw new RuleError("You already reviewed this crane. Give a reason for the change.");
   const months = input.marketable ? needNumber(input.months, "Expected rental (months)", { min: 1, int: true }) : null;
+  const expectedYieldPct = input.marketable ? needNumber(input.expectedYieldPct, "Expected yield (%)", { min: 0, max: 100 }) : null;
+  const expectedUtilPct = input.marketable ? needNumber(input.expectedUtilPct, "Expected utilisation (%)", { min: 0, max: 100 }) : null;
   await move(c, {
-    salesMarketable: input.marketable, salesMonths: months, salesNote: note || null, salesBy: a.name, salesAt: new Date(),
+    salesMarketable: input.marketable, salesMonths: months,
+    salesExpectedYieldPct: expectedYieldPct === null ? null : String(expectedYieldPct),
+    salesExpectedUtilPct: expectedUtilPct === null ? null : String(expectedUtilPct),
+    salesNote: note || null, salesBy: a.name, salesAt: new Date(),
   });
-  await log(c, a, changing ? "Sales review changed" : "Sales review", (input.marketable ? `Marketable · ${months} months` : "Not marketable") + (note ? ` · ${note}` : ""));
+  const detail = input.marketable
+    ? `Marketable · ${months} months · expected yield ${expectedYieldPct}% · expected utilisation ${expectedUtilPct}%`
+    : "Not marketable";
+  await log(c, a, changing ? "Sales review changed" : "Sales review", detail + (note ? ` · ${note}` : ""));
   await afterReview(c, a);
 }
 
@@ -512,28 +521,62 @@ export async function addRc(a: Actor, craneId: number, f: { name: string; bytes:
   await afterDocs(craneId, a);
 }
 
-export async function nocDecide(a: Actor, craneId: number, approve: boolean, comment?: unknown) {
+export interface NocDecisionInput {
+  hypothecated?: string;
+  nocFile?: { name: string; bytes: Buffer } | null;
+}
+
+export async function addNoc(a: Actor, craneId: number, f: { name: string; bytes: Buffer }) {
   needRole(a, "TREASURY");
   const c = await loadCrane(craneId);
   needStage(c, "DOCUMENTS");
+  if (!f.bytes.length) throw new RuleError("Attach the NOC document.");
+  await saveFile(c.id, "NOC", f, a);
+  await log(c, a, "NOC uploaded", f.name);
+}
+
+export async function nocDecide(a: Actor, craneId: number, approve: boolean, comment?: unknown, input?: NocDecisionInput) {
+  needRole(a, "TREASURY");
+  const c = await loadCrane(craneId);
+  needStage(c, "DOCUMENTS");
+  const hypothecated = input?.hypothecated ?? "no";
+  if (input && !input.hypothecated) throw new RuleError("Select whether the crane is hypothecated.");
+  if (hypothecated !== "yes" && hypothecated !== "no") throw new RuleError("Select whether the crane is hypothecated: yes or no.");
+  const nocFile = input?.nocFile ?? null;
+  if (nocFile) checkFile("NOC", nocFile.name, nocFile.bytes);
+  if (approve && c.nocStatus !== "APPROVED" && hypothecated === "yes" && !nocFile) {
+    const db = await getDb();
+    const [existing] = await db.select({ id: files.id }).from(files)
+      .where(and(eq(files.craneId, c.id), eq(files.kind, "NOC")))
+      .orderBy(desc(files.id)).limit(1);
+    if (!existing) throw new RuleError("Upload the NOC document before issuing NOC for a hypothecated crane.");
+  }
+  const hypDetail = input ? `Hypothecated: ${hypothecated}` : "";
   if (approve) {
     if (c.nocStatus === "APPROVED") return;
+    if (nocFile) await saveFile(c.id, "NOC", nocFile, a);
     await move(c, { nocStatus: "APPROVED", nocComment: cleanText(comment, 300) || null });
-    await log(c, a, "NOC approved", cleanText(comment, 300) || undefined);
+    await log(c, a, "NOC approved", [cleanText(comment, 300), hypDetail].filter(Boolean).join(" · ") || undefined);
     await afterDocs(craneId, a);
   } else {
     const r = needText(comment, "Reason (what must be cleared)", 5);
+    if (nocFile) await saveFile(c.id, "NOC", nocFile, a);
     await move(c, { nocStatus: "REJECTED", nocComment: r });
-    await log(c, a, "NOC on hold", `${r}. Treasury approves once cleared; FP&A sees it in Exceptions.`);
+    await log(c, a, "NOC on hold", `${r}${hypDetail ? ` · ${hypDetail}` : ""}. Treasury approves once cleared; FP&A sees it in Exceptions.`);
   }
 }
 
-export async function nocBulkApprove(a: Actor, ids: number[]) {
+export async function nocBulkApprove(a: Actor, ids: number[], inputs: Record<number, NocDecisionInput> = {}) {
   needRole(a, "TREASURY");
   let n = 0;
   for (const id of ids) {
     const c = await loadCrane(id);
-    if (c.stage === "DOCUMENTS" && c.nocStatus !== "APPROVED") { await nocDecide(a, id, true); n++; }
+    if (c.stage === "DOCUMENTS" && c.nocStatus !== "APPROVED") {
+      const input = inputs[id];
+      if (!input) throw new RuleError(`Select whether ${c.equipmentId} is hypothecated before issuing NOC.`);
+      await nocDecide(a, id, true, undefined, input);
+      n++;
+    }
   }
   return n;
 }

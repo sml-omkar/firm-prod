@@ -38,7 +38,10 @@ describe("bulk by Excel", () => {
     const sales = await as(db, "SALES");
     const file = await fill(sales, "sales-review", (h, row, eq) => {
       if (eq === "Y1") row.getCell(h("Marketable?")).value = "Not marketable";
-      if (eq === "Y2") { row.getCell(h("Marketable?")).value = "Marketable"; row.getCell(h("Expected rental (months)")).value = 6; }
+      if (eq === "Y2") {
+        row.getCell(h("Marketable?")).value = "Marketable"; row.getCell(h("Expected rental (months)")).value = 6;
+        row.getCell(h("Expected yield (%)")).value = 2.5; row.getCell(h("Expected utilisation (%)")).value = 65;
+      }
       if (eq === "Y3") row.getCell(h("Marketable?")).value = "Maybe";
     });
     const token = await bulk.previewBulk(sales, "sales-review", file);
@@ -46,7 +49,10 @@ describe("bulk by Excel", () => {
     expect(up.rows.find((r) => r.equipmentId === "Y3")!.errors.join()).toMatch(/Marketable/);
     const res = await bulk.applyBulk(sales, token);
     expect(res).toEqual({ ok: 2, failed: 1 });
-    expect((await craneByEq(db, "Y2")).salesMarketable).toBe(true);
+    const saved = await craneByEq(db, "Y2");
+    expect(saved.salesMarketable).toBe(true);
+    expect(Number(saved.salesExpectedYieldPct)).toBe(2.5);
+    expect(Number(saved.salesExpectedUtilPct)).toBe(65);
     await expect(bulk.applyBulk(sales, token)).rejects.toThrow(/already applied/);
   });
 
@@ -78,6 +84,22 @@ describe("bulk by Excel", () => {
     await wf.addRc(await as(db, "INSURANCE"), c.id, pdf());
     await wf.nocDecide(await as(db, "TREASURY"), c.id, true);
     expect((await craneByEq(db, "M1")).stage).toBe("OFFERED");
+  });
+
+  it("NOC Excel asks about hypothecation and reuses an uploaded NOC file", async () => {
+    await setup(["N1"]);
+    const c = await craneByEq(db, "N1");
+    await wf.salesReview(await as(db, "SALES"), c.id, { marketable: false });
+    await wf.maintReview(await as(db, "MAINTENANCE"), c.id, { deployable: false, reason: "Engine seized", hours: 1, km: 1, readingDate: today(), location: "Pune", state: "MH", locationType: "Yard", workingStatus: "Idle", loadChart: pdf() });
+    const treasury = await as(db, "TREASURY");
+    await bulk.uploadDocsByName(treasury, "NOC", [pdf("N1-noc.pdf")]);
+    const file = await fill(treasury, "noc", (h, row) => {
+      row.getCell(h("Hypothecated?")).value = "Yes";
+      row.getCell(h("Decision")).value = "Give NOC";
+    });
+    const token = await bulk.previewBulk(treasury, "noc", file);
+    expect(await bulk.applyBulk(treasury, token)).toEqual({ ok: 1, failed: 0 });
+    expect((await craneByEq(db, "N1")).nocStatus).toBe("APPROVED");
   });
 
   it("SCM quotes by Excel: add and send; approver picked from price", async () => {

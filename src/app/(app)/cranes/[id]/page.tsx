@@ -5,6 +5,8 @@ import { AccessDenied } from "@/lib/actor";
 import type { Actor } from "@/lib/actor";
 import { Card, KV, PageHead, StageChip, Empty } from "@/components/ui";
 import { ActionForm, Decision } from "@/components/ActionForm";
+import { NocDecision } from "@/components/NocDecision";
+import { SalesReviewForm } from "@/components/SalesReviewForm";
 import * as act from "@/app/actions";
 import { BUS, ROLE_LABEL, buName, activeBus } from "@/lib/roles";
 import { CURRENCIES } from "@/lib/settings";
@@ -82,17 +84,8 @@ function ActionPanel({ a, d }: { a: Actor; d: Detail }) {
   // Reviews
   if (stage === "IN_REVIEW") {
     if (a.role === "SALES" && !c.rg) forms.push(
-      <ActionForm key="sales" action={act.salesReviewAction} hidden={h} submit={c.salesMarketable === null ? "Save review" : "Change review"}>
-        <p className="text-sm text-slate-600">Can Business Team rent this crane out in the coming months?</p>
-        <div className="flex gap-4 text-sm">
-          <label className="flex items-center gap-2"><input type="radio" name="marketable" value="yes" required defaultChecked={c.salesMarketable === true} /> Marketable</label>
-          <label className="flex items-center gap-2"><input type="radio" name="marketable" value="no" defaultChecked={c.salesMarketable === false} /> Not marketable</label>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <label className="field"><span>Expected rental (months) – if marketable</span><input name="months" type="number" min={1} step={1} defaultValue={c.salesMonths ?? ""} /></label>
-          <label className="field"><span>{c.salesMarketable === null ? "Note (optional)" : "Reason for change"}</span><input name="note" maxLength={300} /></label>
-        </div>
-      </ActionForm>);
+      <SalesReviewForm key="sales" action={act.salesReviewAction} hidden={h} submit={c.salesMarketable === null ? "Save review" : "Change review"}
+        marketable={c.salesMarketable} months={c.salesMonths} expectedYieldPct={c.salesExpectedYieldPct} expectedUtilPct={c.salesExpectedUtilPct} />);
     if (a.role === "MAINTENANCE") {
       const hasChart = d.files.some((f) => f.kind === "LOAD_CHART");
       forms.push(
@@ -221,7 +214,7 @@ function ActionPanel({ a, d }: { a: Actor; d: Detail }) {
     </ActionForm>);
   if (stage === "DOCUMENTS" && a.role === "TREASURY" && d.docs.noc !== "APPROVED") forms.push(
     <div key="noc" className="space-y-2">{c.nocStatus === "REJECTED" && <p className="text-sm text-amber-800">On hold: {c.nocComment}</p>}
-      <Decision action={act.nocAction} hidden={h} approveLabel="Give NOC" rejectLabel="Put on hold" reasonLabel="What must be cleared (needed to put on hold)" /></div>);
+      <NocDecision action={act.nocAction} hidden={h} /></div>);
 
   // Sale
   const seller = c.saleMode === "SCRAP" ? "SCM" : "CRANE_SALES";
@@ -352,7 +345,7 @@ function Details({ a, d }: { a: Actor; d: Detail }) {
         ["Available from", c.stage === "CLOSED" ? "" : availableOn(c) && availableOn(c)! > todayIST() ? fmtDate(availableOn(c)) : "Now"],
         ["Current SO", bu ? (c.soEnd ? `ends ${fmtDate(c.soEnd)}` : "") : c.soNumber ? `${c.soNumber} · ${fmtDate(c.soStart)} – ${fmtDate(c.soEnd)}` : ""],
         ["Route", bu ? "" : c.route ? ROUTE_LABEL[c.route] + (c.routeReason ? ` – ${c.routeReason}` : "") : ""],
-        ["Sales review", bu || c.rg ? "" : c.salesMarketable === null ? "Pending" : c.salesMarketable ? `Marketable · ${c.salesMonths} months` : "Not marketable"],
+        ["Sales review", bu || c.rg ? "" : c.salesMarketable === null ? "Pending" : c.salesMarketable ? `Marketable · ${c.salesMonths} months · expected ${pct(c.salesExpectedYieldPct)} yield / ${pct(c.salesExpectedUtilPct)} utilisation` : "Not marketable"],
         ["Maintenance", c.maintDeployable === null ? (bu ? "" : "Pending") : c.maintDeployable ? "Deployable" : `Non-Deployable – ${c.maintReason}`],
         ["Hours / KM", c.hours ? `${Number(c.hours).toLocaleString("en-IN")} h${c.km ? ` · ${Number(c.km).toLocaleString("en-IN")} km` : ""} (${fmtDate(c.readingDate)})` : ""],
         ["Location", c.location ? `${c.location}, ${c.state}${bu ? "" : ` · ${c.locationType} · ${c.workingStatus}`}` : ""],
@@ -411,7 +404,7 @@ function Claims({ d }: { d: Detail }) {
   );
 }
 
-const KIND: Record<string, string> = { LOAD_CHART: "Load chart", CATALOGUE: "Catalogue", RC: "RC", QUOTE: "Quote" };
+const KIND: Record<string, string> = { LOAD_CHART: "Load chart", CATALOGUE: "Catalogue", RC: "RC", NOC: "NOC document", QUOTE: "Quote" };
 function Files({ d }: { d: Detail }) {
   return (
     <Card title="Documents">

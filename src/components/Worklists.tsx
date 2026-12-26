@@ -21,7 +21,7 @@ function useGrid(rows: RegisterRow[], init: (r: RegisterRow) => Vals) {
   const [base, setBase] = useState<Record<number, Vals>>(start);
   const [vals, setVals] = useState<Record<number, Vals>>(start);
   // keep in sync when the server sends fresh rows after saving
-  const key = JSON.stringify(rows.map((r) => [r.id, r.x.salesMarketable, r.x.maintDeployable, r.stage, r.x.docs]));
+  const key = JSON.stringify(rows.map((r) => [r.id, r.x.salesMarketable, r.x.salesMonths, r.x.salesExpectedYieldPct, r.x.salesExpectedUtilPct, r.x.maintDeployable, r.stage, r.x.docs]));
   useEffect(() => { const s0 = start(); setBase(s0); setVals(s0); setSel(new Set()); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const changed = (id: number) => JSON.stringify(vals[id]) !== JSON.stringify(base[id]);
   const set = (id: number, k: string, v: string) => setVals((p) => ({ ...p, [id]: { ...p[id], [k]: v } }));
@@ -98,26 +98,44 @@ function Filter({ value, onChange, options }: { value: string; onChange: (v: str
 
 // ---------------- Sales: marketable / not marketable ----------------
 export function SalesGrid({ rows }: { rows: RegisterRow[] }) {
-  const g = useGrid(rows, (r) => ({ m: r.x.salesMarketable === null ? "" : r.x.salesMarketable ? "yes" : "no", months: r.x.salesMonths ? String(r.x.salesMonths) : "", note: "" }));
+  const g = useGrid(rows, (r) => ({
+    m: r.x.salesMarketable === null ? "" : r.x.salesMarketable ? "yes" : "no",
+    months: r.x.salesMonths ? String(r.x.salesMonths) : "",
+    expectedYield: r.x.salesExpectedYieldPct === null ? "" : String(r.x.salesExpectedYieldPct),
+    expectedUtil: r.x.salesExpectedUtilPct === null ? "" : String(r.x.salesExpectedUtilPct), note: "",
+  }));
   const [bmo, setBmo] = useState("6");
+  const [by, setBy] = useState("");
+  const [bu, setBu] = useState("");
   const [flt, setFlt] = useState(rows.some((r) => r.x.salesMarketable === null) ? "todo" : "all");
   const shown = rows.filter((r) => flt === "all" || (flt === "old" ? r.x.oldFleet : flt === "young" ? !r.x.oldFleet : flt === "done" ? r.x.salesMarketable !== null : r.x.salesMarketable === null));
   const [bnote, setBnote] = useState("");
-  /** A reviewed crane whose decision changed needs a reason. */
+  /** A reviewed crane whose decision or forecast changed needs a reason. */
   const needsReason = (r: RegisterRow) => {
     if (r.x.salesMarketable === null || !g.v(r.id, "m")) return false;
     const m = g.v(r.id, "m") === "yes";
-    return m !== r.x.salesMarketable || (m && Number(g.v(r.id, "months")) !== r.x.salesMonths);
+    return m !== r.x.salesMarketable || (m && (
+      Number(g.v(r.id, "months")) !== r.x.salesMonths ||
+      Number(g.v(r.id, "expectedYield")) !== r.x.salesExpectedYieldPct ||
+      Number(g.v(r.id, "expectedUtil")) !== r.x.salesExpectedUtilPct
+    ));
   };
+  const missingValues = rows.filter((r) => g.v(r.id, "m") === "yes" && ["months", "expectedYield", "expectedUtil"].some((k) => !g.v(r.id, k).trim()));
   const missing = rows.filter((r) => needsReason(r) && g.v(r.id, "note").trim().length < 5);
+  const validate = () => {
+    if (missingValues.length) return `Enter expected rental months, yield and utilisation for ${missingValues.map((r) => r.equipmentId).join(", ")}.`;
+    if (missing.length) return `Give a reason (5+ characters) for changing ${missing.map((r) => r.equipmentId).join(", ")}. Use the reason box on each row, or tick the rows and fill "Reason for change" in the bar.`;
+    return null;
+  };
   return (
-    <Shell excel="sales-review" action={act.salesGridAction}
-      validate={() => (missing.length ? `Give a reason (5+ characters) for changing ${missing.map((r) => r.equipmentId).join(", ")}. Use the reason box on each row, or tick the rows and fill "Reason for change" in the bar.` : null)} title="Sales review – NRG cranes" sub="Can Business Team rent the crane in the coming months? The route is set automatically once Maintenance has also reviewed." count={rows.length} submit={`Save reviews${g.nChanged ? ` (${g.nChanged})` : ""}`}
+    <Shell excel="sales-review" action={act.salesGridAction} validate={validate} title="Sales review – NRG cranes" sub="Marketable reviews need expected rental months, expected yield and expected utilisation. The route is set automatically once Maintenance has also reviewed." count={rows.length} submit={`Save reviews${g.nChanged ? ` (${g.nChanged})` : ""}`}
       bar={<SelectionBar count={g.sel.size} onClear={g.clear}>
-        <button type="button" className="bar-btn" onClick={() => { g.applySel({ m: "no", months: "", note: bnote }); g.clear(); setBnote(""); }}>Not marketable</button>
+        <button type="button" className="bar-btn" onClick={() => { g.applySel({ m: "no", months: "", expectedYield: "", expectedUtil: "", note: bnote }); g.clear(); setBnote(""); }}>Not marketable</button>
         <span className="flex items-center gap-1.5 rounded-lg bg-white/10 py-1 pl-3 pr-1">
-          <button type="button" className="font-medium" onClick={() => { g.applySel({ m: "yes", months: bmo, note: bnote }); g.clear(); setBnote(""); }}>Marketable</button>
-          <input className="bar-input w-14" type="number" min={1} value={bmo} onChange={(e) => setBmo(e.target.value)} aria-label="Months" /><span className="pr-2 text-xs text-slate-300">months</span>
+          <button type="button" className="font-medium" disabled={!bmo || !by || !bu} onClick={() => { g.applySel({ m: "yes", months: bmo, expectedYield: by, expectedUtil: bu, note: bnote }); g.clear(); setBnote(""); }}>Marketable</button>
+          <input className="bar-input w-14" type="number" min={1} value={bmo} onChange={(e) => setBmo(e.target.value)} aria-label="Bulk expected months" /><span className="text-xs text-slate-300">months</span>
+          <input className="bar-input w-20" type="number" min={0} max={100} step="any" placeholder="Yield %" value={by} onChange={(e) => setBy(e.target.value)} aria-label="Bulk expected yield" />
+          <input className="bar-input w-20" type="number" min={0} max={100} step="any" placeholder="Util. %" value={bu} onChange={(e) => setBu(e.target.value)} aria-label="Bulk expected utilisation" />
         </span>
         <span className="flex items-center gap-1.5">
           <input className="bar-input w-56" placeholder="Reason for change" value={bnote} onChange={(e) => setBnote(e.target.value)} aria-label="Reason for change" />
@@ -129,7 +147,7 @@ export function SalesGrid({ rows }: { rows: RegisterRow[] }) {
         <Filter value={flt} onChange={setFlt} options={[["todo", `Not reviewed (${rows.filter((r) => r.x.salesMarketable === null).length})`], ["done", "Reviewed"], ["old", "Old fleet"], ["young", "Under 15 y"], ["all", "All"]]} />
       </>}>
       <table className="tbl">
-        <thead><tr><SelHead g={g} /><th className="sticky left-10 z-[2] !bg-slate-50">Crane</th><th className="text-right">Yield</th><th className="text-right">Util.</th><th>Location</th><th>Maintenance</th><th className="min-w-[170px]">Your review</th><th className="min-w-[90px]">Months</th><th className="min-w-[220px]">Note / reason for change</th></tr></thead>
+        <thead><tr><SelHead g={g} /><th className="sticky left-10 z-[2] !bg-slate-50">Crane</th><th className="text-right">Fleet yield</th><th className="text-right">Fleet util.</th><th>Location</th><th>Maintenance</th><th className="min-w-[170px]">Your review</th><th className="min-w-[90px]">Months</th><th className="min-w-[110px]">Expected yield</th><th className="min-w-[110px]">Expected util.</th><th className="min-w-[220px]">Note / reason for change</th></tr></thead>
         <tbody>{shown.map((r) => {
           const m = g.v(r.id, "m");
           return (
@@ -143,7 +161,9 @@ export function SalesGrid({ rows }: { rows: RegisterRow[] }) {
                   <option value="">—</option><option value="yes">Marketable</option><option value="no">Not marketable</option>
                 </select>
               </td>
-              <td><input name={`months_${r.id}`} className="ci" type="number" min={1} step={1} disabled={m !== "yes"} value={g.v(r.id, "months")} onChange={(e) => g.set(r.id, "months", e.target.value)} /></td>
+              <td><input name={`months_${r.id}`} className="ci" type="number" min={1} step={1} required={m === "yes"} disabled={m !== "yes"} value={g.v(r.id, "months")} onChange={(e) => g.set(r.id, "months", e.target.value)} /></td>
+              <td><input name={`expectedYield_${r.id}`} className="ci" type="number" min={0} max={100} step="any" required={m === "yes"} disabled={m !== "yes"} value={g.v(r.id, "expectedYield")} onChange={(e) => g.set(r.id, "expectedYield", e.target.value)} /></td>
+              <td><input name={`expectedUtil_${r.id}`} className="ci" type="number" min={0} max={100} step="any" required={m === "yes"} disabled={m !== "yes"} value={g.v(r.id, "expectedUtil")} onChange={(e) => g.set(r.id, "expectedUtil", e.target.value)} /></td>
               <td><input name={`note_${r.id}`} className={`ci ${needsReason(r) && g.v(r.id, "note").trim().length < 5 ? "ci-need" : ""}`} maxLength={300}
                 placeholder={needsReason(r) ? "Reason required" : r.x.salesMarketable !== null ? "Reason, if changed" : "Optional note"} value={g.v(r.id, "note")} onChange={(e) => g.set(r.id, "note", e.target.value)} /></td>
             </tr>);

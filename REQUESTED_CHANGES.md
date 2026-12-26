@@ -1,0 +1,310 @@
+# Requested Changes Log
+
+This file maps the change requests from this working session to the implementation in the repository. Paths are relative to the repository root. Line numbers are approximate and refer to the code at the time this file was created.
+
+## 1. Reduce crane-register tab-count reads
+
+**Request:** Calculate open, closed, and total crane tab counts from one read instead of three additional full `listCranes()` calls.
+
+**Changed files:**
+
+- `src/app/(app)/cranes/page.tsx`
+
+**Implementation:**
+
+- Replaced the three count-specific `listCranes()` calls with one `listCranes()` call using `view: "all"`.
+- Derived the three tab counts from that result:
+  - Open: stages other than `CLOSED`.
+  - Closed: stage `CLOSED`.
+  - All: total rows returned.
+- Preserved the existing behavior that tab counts respect cycle and role visibility but ignore the other table filters.
+- The register now makes two total `listCranes()` calls: one for the displayed rows and one for tab counts, instead of four.
+
+## 2. Avoid full crane rows for the navigation inbox badge
+
+**Request:** Stop loading complete crane rows just to display the navigation inbox count.
+
+**Changed files:**
+
+- `src/lib/queries.ts`
+- `src/app/(app)/layout.tsx`
+
+**Implementation:**
+
+- Added `inboxCount()` in `src/lib/queries.ts`.
+- It selects only the crane fields required for visibility and pending-action checks instead of constructing full register rows.
+- It reuses `canViewCrane()` and `isMyAction()` so the badge follows the same role rules as the full inbox.
+- It skips unrelated quote and load-chart work used by the full register read model.
+- Updated the app layout to use `inboxCount()` for the badge total.
+- Kept the existing `inboxCounts()` API available for other callers.
+
+## 3. Replace broad root-layout revalidation
+
+**Request:** Stop invalidating the entire root layout after every button action and revalidate only the affected routes.
+
+**Changed files:**
+
+- `src/app/actions.ts`
+
+**Implementation:**
+
+- Added `revalidateActionPaths()`.
+- It reads the current pathname from the request `referer` header.
+- It revalidates the current route, including crane detail routes, plus the main dashboard and crane-register routes.
+- It falls back safely to the dashboard and register paths if request headers are unavailable.
+- Removed all `revalidatePath("/", "layout")` calls from `src`.
+- Updated regular actions, bulk actions, document uploads, and BU actions to use the targeted helper.
+- Removed duplicate BU-specific revalidation calls because the main action wrapper now handles revalidation.
+
+## 4. Cache the business-unit lookup
+
+**Request:** Avoid querying business units on every authenticated request; cache or request-scope the lookup while keeping BU edits current.
+
+**Changed files:**
+
+- `src/lib/bus.ts`
+- `src/lib/workflow.ts`
+- `src/lib/roles.ts`
+- `HANDOVER.md`
+
+**Implementation:**
+
+- Added a 30-second BU cache in `src/lib/bus.ts`.
+- The cache is keyed by the active database handle so replacing the database does not reuse stale data.
+- Added `invalidateBusCache()` and call it after BU creation and update operations in `src/lib/workflow.ts`.
+- Added generation tracking so an older in-flight read cannot overwrite a newer invalidation.
+- Cache hits still publish the current list into the shared `BUS` array without another database query.
+- Updated the related comments and handover documentation.
+
+## 5. Require Maintenance review for young RG cranes
+
+**Request:** Young RG and not-old cranes must not automatically become `NOT_IN_FIRM` at import. Maintenance must classify them first. Deployable cranes should then become `NOT_IN_FIRM`; non-deployable cranes should follow the sale/scrap route.
+
+**Changed files:**
+
+- `src/lib/workflow.ts`
+- `src/lib/rules.ts`
+- `src/lib/stages.ts`
+- `src/app/(app)/cycles/[id]/page.tsx`
+- `src/app/(app)/cranes/[id]/page.tsx`
+- `scripts/demo-data.ts`
+- `tests/flow.test.ts`
+- `HANDOVER.md`
+
+**Implementation:**
+
+- Changed `commitImport()` so every valid imported crane starts in `IN_REVIEW`, including young RG cranes.
+- Removed the import-time automatic `NOT_IN_FIRM` outcome.
+- Added `isNotInFirm()` in `src/lib/rules.ts` to centralize the rule: RG, not old fleet, and Maintenance-deployable.
+- Updated `afterReview()` so young RG cranes receive their outcome only after Maintenance completes:
+  - Deployable young RG: `CLOSED` with `NOT_IN_FIRM`.
+  - Non-deployable young RG: sale/scrap documents route.
+- Sales remains NRG-only; Maintenance remains mandatory for every crane.
+- Updated cycle-page import/preview text, closed-crane text, stage help, demo logging, handover documentation, and tests.
+- Updated tests to cover both deployable and non-deployable young-RG outcomes and to ensure the closed-crane claim-back test uses an actually closed crane.
+
+## 6. Make the Maintenance load chart optional
+
+**Request:** Remove the mandatory load-chart upload requirement during deployable and non-deployable Maintenance classification.
+
+**Changed files:**
+
+- `src/lib/workflow.ts`
+- `src/app/(app)/cranes/[id]/page.tsx`
+- `src/lib/bulk.ts`
+- `src/components/Worklists.tsx`
+- `src/components/CraneTable.tsx`
+- `src/app/(app)/page.tsx`
+- `tests/flow.test.ts`
+- `README.md`
+- `HANDOVER.md`
+
+**Implementation:**
+
+- Removed the server-side `hasChart` check and the exception that rejected a missing chart.
+- Removed the existing-chart database query from `maintReview()` because it was only needed for that requirement.
+- Uploading a chart remains supported when a file is supplied.
+- Removed the HTML `required` attribute from the crane-detail load-chart input.
+- Changed labels and bulk/dashboard/table text to identify the chart as optional instead of “missing” or “upload first.”
+- Updated tests to prove both deployable and non-deployable classifications succeed with `loadChart: null`.
+
+## 7. Require documents before BU/Strategy offers
+
+**Request:** Old Fleet and other BU-routed cranes must first go through Treasury NOC, Marketing documents/details, and Insurance before reaching Strategy, instead of going directly to Strategy after automatic routing.
+
+**Changed files:**
+
+- `src/lib/workflow.ts`
+- `src/lib/stages.ts`
+- `src/lib/access.ts`
+- `src/app/(app)/page.tsx`
+- `src/app/(app)/cycles/[id]/page.tsx`
+- `src/app/(app)/cranes/[id]/page.tsx`
+- `src/app/actions.ts`
+- `HANDOVER.md`
+- `tests/flow.test.ts`
+- `tests/bulk.test.ts`
+- `tests/sap.test.ts`
+- `tests/v9.test.ts`
+- `tests/v10.test.ts`
+- `tests/v11.test.ts`
+- `tests/visibility.test.ts`
+
+**Implementation:**
+
+- BU and sale routes now enter `DOCUMENTS` after the required reviews; `KEEP` retains its existing direct-close behavior.
+- Made `afterDocs()` route-aware:
+  - BU route: completed documents move the crane to `OFFERED` for Strategy.
+  - Sale route: completed documents move the crane to `FOR_SALE` for Finding buyer.
+- Updated route changes and Strategy/BU decline paths to re-evaluate document completion instead of leaving cranes stuck.
+- Renamed the stage label from “Sale documents” to “Documents” and updated help text for sale and BU-offer flows.
+- Updated dashboard hints for Marketing and Insurance to include BU offers.
+- Updated workflow tests so later-stage tests explicitly complete catalogue, RC, and NOC before offering to BUs.
+- Preserved a legacy test setup for the existing claim-back-from-Sale-documents case.
+
+## 8. Confirm Strategy rerouting reuses documents
+
+**Request:** Check whether Strategy rerouting a crane to sale/scrap makes it repeat the three document teams.
+
+**Changed files:**
+
+- `tests/flow.test.ts`
+- `README.md`
+
+**Implementation:**
+
+- Confirmed the requested behavior: existing catalogue, RC, and NOC documents are reused; the crane does not repeat the three teams.
+- Did not introduce a document reset for this request.
+- Added the regression test `Strategy reroute to sale reuses the completed documents` in `tests/flow.test.ts`.
+- The test verifies that Strategy rerouting reaches `FOR_SALE`, keeps route `SALE`, and preserves the approved NOC.
+- Updated the README automated-test count to 62.
+
+## 9. Rename Domestic Sales to Business Team
+
+**Request:** Rename Domestic Sales to Business Team.
+
+**Changed files:**
+
+- `src/lib/roles.ts`
+- `src/db/setup.ts`
+- `src/app/(app)/cranes/[id]/page.tsx`
+- `src/components/Worklists.tsx`
+- `src/components/ApprovalList.tsx`
+- `src/lib/bulk.ts`
+- `README.md`
+- `HANDOVER.md`
+- `QA_REPORT.md`
+
+**Implementation:**
+
+- Changed the role display label from `Domestic Sales` to `Business Team`.
+- Changed the demo account display name to `Business Team`.
+- Updated related forms, bulk-help text, README, handover, and QA-report references.
+- Kept the internal `SALES` role code unchanged.
+- Kept the `sales@firm.local` demo email unchanged.
+- Kept domestic-rental terminology unchanged.
+- Confirmed that no “Domestic Sales” references remain in the repository search scope.
+
+## 10. Enable Treasury NOC upload and ask about hypothecation
+
+**Request:** Enable NOC upload in Treasury. Ask first whether the crane is hypothecated: if yes, NOC upload is needed; if no, NOC can be issued directly; if Treasury keeps it on hold, a reason is required.
+
+**Changed files:**
+
+- `src/lib/files.ts`
+- `src/lib/workflow.ts`
+- `src/app/actions.ts`
+- `src/components/NocDecision.tsx` (new)
+- `src/components/ApprovalList.tsx`
+- `src/app/(app)/cranes/[id]/page.tsx`
+- `src/lib/bulk.ts`
+- `src/db/schema.ts` (file-kind comment)
+- `tests/noc.test.ts` (new)
+- `tests/bulk.test.ts`
+- `README.md`
+- `HANDOVER.md`
+- `REQUESTED_CHANGES.md`
+
+**Implementation:**
+
+- Added `NOC` as a supported file kind with PDF, PNG, JPG and JPEG extension/signature validation and the existing 20 MB limit. NOC files use the existing `files` table and download permission checks.
+- Added a dedicated crane-page `NocDecision` form. It requires a yes/no hypothecation answer before a decision, shows the NOC upload for a hypothecated crane, requires that file when issuing, allows direct issue when not hypothecated, and retains the mandatory hold reason.
+- Extended the Treasury workflow with `addNoc()` and hypothecation/file input for `nocDecide()`. Issuing for a hypothecated crane accepts a new valid NOC file or an existing NOC file; invalid files do not change the decision. The hypothecation answer is written to the NOC audit event.
+- Added per-row hypothecation and NOC file fields to the Treasury dashboard approval list, including selected-row/bulk decisions. Server actions pass the per-crane values through instead of using one shared answer.
+- Updated the grid and bulk server actions so missing hypothecation input is rejected rather than silently treated as “No.” The bulk workflow now requires per-crane input.
+- Added a required **Hypothecated?** column to the NOC Excel template and enabled Treasury NOC uploads by Equipment ID through **Bulk upload → Upload NOC documents by file name**. Excel issue for a hypothecated crane reuses an existing NOC file or requires one to be uploaded first.
+- Added six focused NOC workflow tests plus an Excel regression test covering upload enforcement, direct issue, existing-file reuse, hold reasons, invalid files, and bulk validation.
+
+## 11. Require expected yield and utilisation for Marketable Sales reviews
+
+**Request:** Business Team (Domestic Sales) must provide expected yield and utilisation when marking a crane Marketable.
+
+**Changed files:**
+
+- `src/db/schema.ts`
+- `drizzle/0006_sales_expected_metrics.sql` and `drizzle/meta/0006_snapshot.json` / `_journal.json` (new migration)
+- `src/lib/workflow.ts`
+- `src/app/actions.ts`
+- `src/lib/queries.ts`
+- `src/components/SalesReviewForm.tsx` (new)
+- `src/components/Worklists.tsx`
+- `src/lib/bulk.ts`
+- `src/app/(app)/cranes/[id]/page.tsx`
+- `tests/flow.test.ts`
+- `tests/bulk.test.ts`
+- `tests/v10.test.ts`
+- `tests/sales-review.test.ts` (new)
+- `README.md`
+- `HANDOVER.md`
+- `REQUESTED_CHANGES.md`
+
+**Implementation:**
+
+- Added nullable `sales_expected_yield_pct` and `sales_expected_util_pct` numeric columns through migration `0006_sales_expected_metrics.sql`.
+- Kept the original fleet-upload `yield_pct` and `util_pct` unchanged; the new values are Business Team forecasts stored separately on the crane.
+- `salesReview()` now requires expected rental months, expected yield and expected utilisation when Marketable is selected. Both percentages are validated from 0 through 100. Not marketable clears the forecast.
+- Added a client `SalesReviewForm` for the crane page. Months, expected yield and expected utilisation are required and enabled only when Marketable is selected.
+- Added separate fleet and expected metric columns to the Sales dashboard grid, plus bulk forecast inputs and required-field/change-reason validation. Updated grid synchronization to include the new saved values.
+- Added **Expected yield (%)** and **Expected utilisation (%)** to the Sales Excel template, prefill, change detection and workflow call. Excel and grid actions pass the values through to the same server rule.
+- Added the forecast to crane-detail Sales review details and kept it hidden from BU users. Updated existing Marketable test fixtures and added tests for validation, persistence, fleet-metric preservation, clearing on Not marketable, and Excel saving.
+
+## 12. Keep all under-review cranes available in the Maintenance review tab
+
+**Request:** Check why a crane was not showing in the Maintenance team’s review tab and ensure each team’s review list shows the cranes that need review correctly.
+
+**Changed files:**
+
+- `src/app/(app)/page.tsx`
+- `README.md`
+- `HANDOVER.md`
+- `REQUESTED_CHANGES.md`
+
+**Implementation:**
+
+- Found that the Maintenance dashboard used `pick()` over `mine`, so it passed only cranes where Maintenance was still the pending action. A crane already reviewed by Maintenance but still waiting for Sales disappeared from the grid.
+- Changed the Maintenance section to pass every crane with `stage === "IN_REVIEW"` to `MaintGrid`, matching the Sales review grid’s approach. `pick()` is still used only to prevent duplicate entries in other dashboard sections.
+- The grid still defaults to **Not reviewed** when unreviewed cranes exist. **Reviewed** and **All** now correctly include completed Maintenance reviews so they can be inspected or changed.
+- The navigation/action badge continues to use the existing `mine` / pending-action rules; it is separate from the review worklist contents.
+
+## Requests handled without production code changes
+
+### Demo-data deletion instructions
+
+Provided server reset instructions for the embedded database, PostgreSQL, uploaded files, and Docker volumes. No repository code was changed for that request.
+
+### Application study
+
+Reviewed the architecture, workflow, security, tests, and production readiness. This was investigative work and did not itself require a code change.
+
+## Verification performed
+
+- `npm run typecheck` — passed.
+- `npm test` — **71/71 tests passed across 9 test files**, including the new NOC, Sales forecast and Excel tests.
+- `npm run build` — production build passed.
+- `git diff --check` — passed.
+- Checked that no root-layout revalidation calls remain.
+- Checked that mandatory-load-chart wording and validation were removed.
+- Checked that the old Domestic Sales display name was removed.
+- Checked that NOC upload validation, hypothecation enforcement, hold reasons, and bulk/Excel paths are covered by tests.
+- Checked that Marketable Sales reviews require and save expected yield/utilisation without changing fleet metrics.
+- Checked that the Maintenance review grid receives all `IN_REVIEW` rows while its default filter remains Not reviewed.

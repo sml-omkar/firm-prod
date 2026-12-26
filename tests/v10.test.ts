@@ -72,8 +72,15 @@ describe("Changing a review in bulk needs a reason", () => {
     const t = await bulk.buildTemplate(sales, "sales-review");
     expect(t.count).toBe(3);
     const file = await fill(sales, "sales-review", (h, row, eq) => {
-      if (eq === "R1") { row.getCell(h("Marketable?")).value = "Marketable"; row.getCell(h("Expected rental (months)")).value = 6; } // no reason
-      if (eq === "R2") { row.getCell(h("Marketable?")).value = "Marketable"; row.getCell(h("Expected rental (months)")).value = 4; row.getCell(h("Note / reason for change")).value = "Customer enquiry from L&T"; }
+      if (eq === "R1") {
+        row.getCell(h("Marketable?")).value = "Marketable"; row.getCell(h("Expected rental (months)")).value = 6;
+        row.getCell(h("Expected yield (%)")).value = 2; row.getCell(h("Expected utilisation (%)")).value = 60;
+      } // no reason
+      if (eq === "R2") {
+        row.getCell(h("Marketable?")).value = "Marketable"; row.getCell(h("Expected rental (months)")).value = 4;
+        row.getCell(h("Expected yield (%)")).value = 2.2; row.getCell(h("Expected utilisation (%)")).value = 62;
+        row.getCell(h("Note / reason for change")).value = "Customer enquiry from L&T";
+      }
       if (eq === "R3") row.getCell(h("Marketable?")).value = "Not marketable";
     });
     const res = await bulk.applyBulk(sales, await bulk.previewBulk(sales, "sales-review", file));

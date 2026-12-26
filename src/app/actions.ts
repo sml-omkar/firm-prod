@@ -54,6 +54,10 @@ async function filesOf(f: FormData, k: string) {
   for (const v of f.getAll(k)) if (typeof v !== "string" && v.size > 0) out.push({ name: v.name, bytes: Buffer.from(await v.arrayBuffer()) });
   return out;
 }
+async function nocInput(f: FormData, row?: number): Promise<wf.NocDecisionInput> {
+  const suffix = row === undefined ? "" : `_${row}`;
+  return { hypothecated: str(f, `hypothecated${suffix}`), nocFile: await fileOf(f, `nocFile${suffix}`) };
+}
 
 // ---- session ----
 export async function loginAction(_: FormState, f: FormData): Promise<FormState> {
@@ -106,7 +110,10 @@ export async function commitImportAction(_: FormState, f: FormData) {
 
 // ---- reviews ----
 export async function salesReviewAction(_: FormState, f: FormData) {
-  return run(async () => { await wf.salesReview(await requireActor(), id(f), { marketable: str(f, "marketable") === "yes", months: str(f, "months"), note: str(f, "note") }); });
+  return run(async () => { await wf.salesReview(await requireActor(), id(f), {
+    marketable: str(f, "marketable") === "yes", months: str(f, "months"),
+    expectedYieldPct: str(f, "expectedYieldPct"), expectedUtilPct: str(f, "expectedUtilPct"), note: str(f, "note"),
+  }); });
 }
 export async function salesBulkAction(_: FormState, f: FormData) {
   return run(async () => { const n = await wf.salesBulkNotMarketable(await requireActor(), f.getAll("ids").map(Number)); return `${n} crane(s) marked Not marketable.`; });
@@ -159,10 +166,16 @@ export async function rcAction(_: FormState, f: FormData) {
   });
 }
 export async function nocAction(_: FormState, f: FormData) {
-  return run(async () => { await wf.nocDecide(await requireActor(), id(f), str(f, "decision") === "approve", str(f, "comment")); });
+  return run(async () => { await wf.nocDecide(await requireActor(), id(f), str(f, "decision") === "approve", str(f, "comment"), await nocInput(f)); });
 }
 export async function nocBulkAction(_: FormState, f: FormData) {
-  return run(async () => { const n = await wf.nocBulkApprove(await requireActor(), f.getAll("ids").map(Number)); return `${n} NOC(s) approved.`; });
+  return run(async () => {
+    const ids = f.getAll("ids").map(Number).filter(Boolean);
+    const inputs: Record<number, wf.NocDecisionInput> = {};
+    for (const i of ids) inputs[i] = await nocInput(f, i);
+    const n = await wf.nocBulkApprove(await requireActor(), ids, inputs);
+    return `${n} NOC(s) approved.`;
+  });
 }
 
 // ---- sale ----
@@ -252,7 +265,10 @@ export async function salesGridAction(_: FormState, f: FormData) {
   const a = await requireActor();
   const ids = rowIds(f).filter((i) => str(f, `m_${i}`));
   return bulk(ids, async (i) => {
-    await wf.salesReview(a, i, { marketable: str(f, `m_${i}`) === "yes", months: str(f, `months_${i}`), note: str(f, `note_${i}`) });
+    await wf.salesReview(a, i, {
+      marketable: str(f, `m_${i}`) === "yes", months: str(f, `months_${i}`),
+      expectedYieldPct: str(f, `expectedYield_${i}`), expectedUtilPct: str(f, `expectedUtil_${i}`), note: str(f, `note_${i}`),
+    });
     return true;
   });
 }
@@ -288,7 +304,7 @@ export async function rcGridAction(_: FormState, f: FormData) {
 export async function nocGridAction(_: FormState, f: FormData) {
   const a = await requireActor();
   const ids = rowIds(f).filter((i) => str(f, `n_${i}`));
-  return bulk(ids, async (i) => { await wf.nocDecide(a, i, str(f, `n_${i}`) === "approve", str(f, `c_${i}`)); return true; });
+  return bulk(ids, async (i) => { await wf.nocDecide(a, i, str(f, `n_${i}`) === "approve", str(f, `c_${i}`), await nocInput(f, i)); return true; });
 }
 export async function priceGridAction(_: FormState, f: FormData) {
   const a = await requireActor();
@@ -348,9 +364,13 @@ export async function decideAction(_: FormState, f: FormData) {
   const kind = str(f, "kind") as DecisionKind;
   const approve = str(f, "decision") === "approve";
   const reason = str(f, "reason");
-  const fn = { noc: wf.nocDecide, price: wf.priceDecide, cso: wf.csoDecide, cbo: wf.cboDecide, claim: a.role === "CSO" ? wf.csoDecide : wf.cboDecide }[kind];
+  const ids = f.getAll("ids").map(Number).filter(Boolean);
+  if (kind === "noc") {
+    return bulk(ids, async (i) => { await wf.nocDecide(a, i, approve, reason, await nocInput(f, i)); return true; });
+  }
+  const fn = { price: wf.priceDecide, cso: wf.csoDecide, cbo: wf.cboDecide, claim: a.role === "CSO" ? wf.csoDecide : wf.cboDecide }[kind];
   if (!fn) return { error: "Unknown action.", at: Date.now() };
-  return bulk(f.getAll("ids").map(Number).filter(Boolean), async (i) => { await fn(a, i, approve, reason); return true; });
+  return bulk(ids, async (i) => { await fn(a, i, approve, reason); return true; });
 }
 
 // ---- SAP buttons ----

@@ -19,6 +19,7 @@ export const ALLOWED: Record<string, Ext[]> = {
   LOAD_CHART: ["pdf", "png", "jpg", "jpeg"],
   CATALOGUE: ["pdf", "png", "jpg", "jpeg"],
   RC: ["pdf", "png", "jpg", "jpeg"],
+  NOC: ["pdf", "png", "jpg", "jpeg"],
   QUOTE: ["pdf", "png", "jpg", "jpeg"],
   FLEET: ["xlsx"],
 };

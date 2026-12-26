@@ -20,7 +20,7 @@ async function load(cycleId: number, rows: Parameters<typeof workbook>[0]) {
 }
 async function review(eqId: string, opts: { marketable?: boolean; deployable?: boolean } = {}) {
   const c = await craneByEq(db, eqId);
-  if (!c.rg) await wf.salesReview(await as(db, "SALES"), c.id, { marketable: opts.marketable ?? false, months: 6 });
+  if (!c.rg) await wf.salesReview(await as(db, "SALES"), c.id, { marketable: opts.marketable ?? false, months: 6, expectedYieldPct: 2, expectedUtilPct: 60 });
   await wf.maintReview(await as(db, "MAINTENANCE"), c.id, maintOk({ deployable: opts.deployable ?? true, reason: opts.deployable === false ? "Boom cracked, engine seized" : undefined }) as never);
 }
 async function toDocuments(eqId: string, cycleId: number) {

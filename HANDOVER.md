@@ -22,17 +22,17 @@ Next.js 15 (App Router, server components + server actions) · React 19 · TypeS
 | `src/app/actions.ts` | Thin server actions: read form → call workflow → show result. |
 | `src/app/(app)/…` | Pages: My actions (inbox + leadership summary), Cranes, Crane page, Cycles, Cycle page (upload, finalise, close), Admin users / settings. |
 | `src/app/api/` | File download (access-checked, always as attachment), Excel template, Excel export. |
-| `tests/*.test.ts` | 47 tests (plus QA_REPORT.md for the browser QA) on an in-memory database: full flow + access control + old bugs. |
+| `tests/*.test.ts` | 71 tests (plus QA_REPORT.md for the browser QA) on an in-memory database: full flow + access control + NOC and Sales forecast rules + old bugs. |
 
 ## The flow as built
 
 Seven stages instead of 21 statuses: **Under review → Documents → BU offer / Finding buyer → Pending approval → Closing → Closed** (outcome: Transferred to BU, Sold, Scrapped, Retained – rented domestically, Retained in fleet, Out of scope (RG), Carried to next cycle). Only Transferred / Sold / Scrapped are exits that block a crane from future cycles.
 
 1. **FP&A** creates the cycle (only one open) and uploads the fleet. Each row is checked before anything is saved; FP&A sees a preview and imports valid rows. Every crane enters *Under review*; young RG cranes do not close during import.
-2. **Sales** reviews NRG only (marketable + months). **Maintenance** reviews every crane (deployable, reason if not, hours / KM / date / location, load chart optional – reused across cycles when present). Routing is applied when the required reviews are complete.
+2. **Sales** reviews NRG only (marketable + expected rental months + expected yield and expected utilisation, each 0–100%, when Marketable). **Maintenance** reviews every crane (deployable, reason if not, hours / KM / date / location, load chart optional – reused across cycles when present). Routing is applied when the required reviews are complete. Both review grids receive all cranes still in `IN_REVIEW`; “Not reviewed” is the default filter, and “Reviewed” / “All” keep completed rows available for changes.
 3. **Routing is automatic** after the required reviews: Non-deployable → Documents. Old Fleet / NRG not marketable → Documents, then BU offer after the three document steps. Marketable young NRG → Retained. Deployable young RG → *Not in FIRM*. FP&A can change a route (with a reason) until a BU has bid or a price has been sent – crane page or Bulk upload → Change route.
 4. **Strategy** offers to chosen BUs with a reply window. **BUs** bid (currency, rate, months, earliest start ≥ the crane's **Available from** date, customer) or decline with a reason; they see only their own offers and never MPP, yields or other bids. If everyone declines, the sale route is applied and completed documents move the crane to Finding buyer. Strategy awards with a reason; if the bid isn't the best or is below the yield threshold, **CSO** approves. A CSO rejection marks that bid unusable. Strategy records the transfer (AT-…), not before the Available from date.
-5. **Documents:** Marketing catalogue, Insurance RC, Treasury NOC (or hold with a reason). When all three are done → For sale, or BU offer for BU-routed cranes.
+5. **Documents:** Marketing catalogue, Insurance RC, Treasury NOC (or hold with a reason). Treasury first asks whether the crane is hypothecated: **yes** requires a NOC document when issuing NOC (a new upload or an existing NOC file), **no** allows direct issue without an upload, and **hold** always requires a reason. NOC files use the same extension and magic-byte checks as other documents. The crane, Treasury approval list, and Excel/bulk paths all enforce the rule. When all three document steps are done → For sale, or BU offer for BU-routed cranes.
 6. **Crane Sales** sells the crane: adds buyer quotes, sends one for approval, or moves the crane to scrap with a reason. **SCM handles scrap only**: scrap quotes, approval request and retirement. The system picks the approver against the benchmark (sale: higher of MPP and MRP; scrap: Max scrap value): at/above → **SCM Head**, up to 15 % below → **CEO**, more than 15 % below → **MD**. Only that person can decide. Rejected quotes can't be resent. **International** quotes are entered in the buyer's currency (USD, EUR, AED…); FIRM converts them to ₹ at the FX rate in Settings on the day the quote is added, stores both, and compares the ₹ value with the benchmark. Approvers see both amounts and the FX rate. **Need-to-know:** SCM never sees sale quotes, sale prices or sale history; Crane Sales never sees scrap quotes (`quoteKindsFor` in `src/lib/visibility.ts`). After approval the seller clicks **Retire in SAP** → Sold / Scrapped.
 7. **Claim-back:** at any open step Sales can claim a crane for domestic rental. It pauses the step and goes to **CBO**, showing any competing BU bid or pending sale. Approve → rental SO due in 15 days → Rented. Reject → crane returns exactly where it was.
 8. **Close cycle** → anything still open is *Carried forward*.
@@ -106,6 +106,10 @@ BUs live in the `business_units` table (migration `0004_business_units.sql` crea
 Sales and Maintenance can change a review while the crane is still Under review. Every change needs a reason (5+ characters):
 - On screen: the reason box on the row turns amber when it's required; the floating bar has a "Reason for change" box for ticked rows; saving is blocked with a list of cranes that still need a reason.
 - In Excel: the Sales and Maintenance sheets list reviewed cranes pre-filled, with a "Reason for change" column. Rows left as they are report "No change".
+
+## Sales forecast fields
+
+A Marketable Sales review requires expected rental months, expected yield (%) and expected utilisation (%), with both percentages validated from 0 through 100. They are stored separately from the fleet-upload `yield_pct` and `util_pct` values in `cranes.sales_expected_yield_pct` and `cranes.sales_expected_util_pct` (migration `0006_sales_expected_metrics.sql`), so the Business Team forecast does not overwrite the asset’s original classification data. Not marketable clears the forecast. The crane form, dashboard grid and Sales Excel spec all pass the values through `salesReview()`; changing an existing review still requires a reason.
 
 ## Look and feel
 

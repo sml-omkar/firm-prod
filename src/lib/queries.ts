@@ -73,6 +73,7 @@ export interface RowExtra {
   mrp: number | null; wdv: number | null; capCost: number | null; minScrap: number | null; maxScrap: number | null;
   saleBenchmark: number | null; scrapBenchmark: number | null;
   salesMarketable: boolean | null; salesMonths: number | null;
+  salesExpectedYieldPct: number | null; salesExpectedUtilPct: number | null;
   maintDeployable: boolean | null; maintReason: string | null; hours: number | null; km: number | null; readingDate: string | null;
   state: string | null; locationType: string | null; workingStatus: string | null; hasLoadChart: boolean;
   soEnd: string | null; available: string | null; offerBus: string[]; offerEnds: string | null; replies: string[];
@@ -157,6 +158,7 @@ export async function listCranes(a: Actor, opts: { cycleId?: number | "all"; vie
           minScrap: seeMpp || a.role === "SCM" ? n(c.minScrap) : null, maxScrap: seeMpp || a.role === "SCM" ? n(c.maxScrap) : null,
           saleBenchmark: seeMpp ? saleBenchmark(c) : null, scrapBenchmark: seeMpp || a.role === "SCM" ? scrapBenchmark(c) : null,
           salesMarketable: bu ? null : c.salesMarketable, salesMonths: bu ? null : c.salesMonths,
+          salesExpectedYieldPct: bu ? null : n(c.salesExpectedYieldPct), salesExpectedUtilPct: bu ? null : n(c.salesExpectedUtilPct),
           maintDeployable: c.maintDeployable, maintReason: bu ? null : c.maintReason, hours: n(c.hours), km: n(c.km), readingDate: c.readingDate,
           state: c.state, locationType: bu ? null : c.locationType, workingStatus: bu ? null : c.workingStatus, hasLoadChart: chartEq.has(c.equipmentId),
           soEnd: c.soEnd, available: availableOn(c), offerBus: bu ? [] : offeredTo(row), offerEnds: c.offerEnds, replies: bu ? [] : [...rep],
@@ -246,6 +248,8 @@ export async function craneDetail(a: Actor, id: number) {
       minScrap: canSeeMpp(a) || a.role === "SCM" ? c.minScrap : null, maxScrap: canSeeMpp(a) || a.role === "SCM" ? c.maxScrap : null,
       yieldPct: isBu(a) ? null : c.yieldPct,
       utilPct: isBu(a) ? null : c.utilPct,
+      salesExpectedYieldPct: isBu(a) ? null : c.salesExpectedYieldPct,
+      salesExpectedUtilPct: isBu(a) ? null : c.salesExpectedUtilPct,
     },
     cycle,
     sub: row?.sub ?? "", row,

@@ -55,8 +55,10 @@ export default async function Home() {
     { const m = pick((x) => x.stage === "CLOSING"); if (m.length) sections.push({ id: "rental", title: "Rental SOs to fetch", rows: m, node: <SapList key="rso" kind="rental-so" rows={m} /> }); }
   }
   if (r === "MAINTENANCE") {
-    const m = pick((x) => x.stage === "IN_REVIEW");
-    if (m.length) sections.push({ id: "review", title: "Maintenance review", rows: m, node: <MaintGrid key="m" rows={m} /> });
+    // Keep reviewed rows available for changes and the Reviewed/All filters. The grid defaults to Not reviewed.
+    const rev = all.filter((x) => x.stage === "IN_REVIEW");
+    pick((x) => x.stage === "IN_REVIEW");
+    if (rev.length) sections.push({ id: "review", title: "Maintenance review", rows: rev, node: <MaintGrid key="m" rows={rev} /> });
   }
   if (r === "STRATEGY") {
     const fresh = pick((x) => x.stage === "OFFERED" && x.x.offerBus.length === 0);

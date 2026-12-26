@@ -50,19 +50,29 @@ const INFO = {
 export const SPECS: Spec[] = [
   {
     key: "sales-review", roles: ["SALES"], title: "Sales review", verb: "Review",
-    description: "Mark each NRG crane Marketable (with expected rental months) or Not marketable. Cranes you already reviewed are listed pre-filled: change the decision and give a reason, or leave the row as it is.",
+    description: "Mark each NRG crane Marketable with expected rental months, expected yield and expected utilisation (0–100%), or Not marketable. Cranes you already reviewed are listed pre-filled: change the review and give a reason, or leave the row as it is.",
     eligible: async (a) => (await open(a)).filter((r) => r.stage === "IN_REVIEW" && !r.x.rg),
     info: [INFO.model, INFO.type, INFO.yom, INFO.yld, INFO.util, INFO.loc, INFO.maint, { header: "Reviewed already?", value: (r) => (r.x.salesMarketable === null ? "No" : "Yes"), width: 12 }],
     inputs: [
       { key: "decision", header: "Marketable?", kind: "choice", options: ["Marketable", "Not marketable"], required: true, help: "Can Business Team rent it in the coming months?" },
       { key: "months", header: "Expected rental (months)", kind: "number", help: "Needed if Marketable" },
+      { key: "expectedYield", header: "Expected yield (%)", kind: "number", help: "Needed if Marketable; 0–100" },
+      { key: "expectedUtil", header: "Expected utilisation (%)", kind: "number", help: "Needed if Marketable; 0–100" },
       { key: "note", header: "Note / reason for change", kind: "text", help: "Required when you change a crane you already reviewed", width: 34 },
     ],
-    prefill: (r) => (r.x.salesMarketable === null ? {} : { decision: r.x.salesMarketable ? "Marketable" : "Not marketable", months: r.x.salesMonths }),
+    prefill: (r) => (r.x.salesMarketable === null ? {} : {
+      decision: r.x.salesMarketable ? "Marketable" : "Not marketable", months: r.x.salesMonths,
+      expectedYield: r.x.salesExpectedYieldPct, expectedUtil: r.x.salesExpectedUtilPct,
+    }),
     apply: async (a, r, v) => {
       const m = v.decision === "Marketable";
-      if (r.x.salesMarketable !== null && r.x.salesMarketable === m && (!m || Number(v.months) === r.x.salesMonths)) return "No change";
-      await wf.salesReview(a, r.id, { marketable: m, months: v.months, note: v.note });
+      const same = r.x.salesMarketable !== null && r.x.salesMarketable === m && (!m || (
+        Number(v.months) === r.x.salesMonths && Number(v.expectedYield) === r.x.salesExpectedYieldPct && Number(v.expectedUtil) === r.x.salesExpectedUtilPct
+      ));
+      if (same) return "No change";
+      await wf.salesReview(a, r.id, {
+        marketable: m, months: v.months, expectedYieldPct: v.expectedYield, expectedUtilPct: v.expectedUtil, note: v.note,
+      });
       return r.x.salesMarketable === null ? v.decision : `Changed to ${v.decision}`;
     },
   },
@@ -183,14 +193,19 @@ export const SPECS: Spec[] = [
   },
   {
     key: "noc", roles: ["TREASURY"], title: "NOC decisions", verb: "Decide",
-    description: "Give NOC when the crane is free of loans, or put it on hold with what must be cleared.",
+    description: "Answer whether the crane is hypothecated first. For a hypothecated crane, upload its NOC by file name before Give NOC; a non-hypothecated crane can be issued directly. Holding needs a reason.",
     eligible: async (a) => (await open(a)).filter((r) => r.stage === "DOCUMENTS" && r.x.docs?.noc !== "APPROVED"),
     info: [INFO.model, { header: "Registration", value: (r) => r.x.registrationNo, width: 16 }, { header: "Serial no.", value: (r) => r.x.serialNo, width: 16 }, INFO.status],
     inputs: [
+      { key: "hypothecation", header: "Hypothecated?", kind: "choice", options: yesNo, required: true, help: "Yes requires an existing NOC file when issuing; No allows direct issue." },
       { key: "decision", header: "Decision", kind: "choice", options: ["Give NOC", "Put on hold"], required: true, help: "" },
-      { key: "comment", header: "What must be cleared (if on hold)", kind: "text", help: "", width: 36 },
+      { key: "comment", header: "What must be cleared (if on hold)", kind: "text", help: "Required when putting on hold", width: 36 },
     ],
-    apply: async (a, r, v) => { await wf.nocDecide(a, r.id, v.decision === "Give NOC", v.comment); return v.decision; },
+    apply: async (a, r, v) => {
+      const hypothecated = v.hypothecation === "Yes" ? "yes" : v.hypothecation === "No" ? "no" : "";
+      await wf.nocDecide(a, r.id, v.decision === "Give NOC", v.comment, { hypothecated });
+      return v.decision;
+    },
   },
   {
     key: "quotes", roles: ["CRANE_SALES", "SCM"], title: "Buyer quotes", verb: "Add",
@@ -445,6 +460,7 @@ export const DOC_KINDS = {
   LOAD_CHART: { role: "MAINTENANCE" as Role, title: "Load charts", stages: ["IN_REVIEW", "OFFERED", "DOCUMENTS", "FOR_SALE"] },
   CATALOGUE: { role: "MARKETING" as Role, title: "Catalogue photos and spec sheets", stages: ["DOCUMENTS", "FOR_SALE"] },
   RC: { role: "INSURANCE" as Role, title: "RCs", stages: ["DOCUMENTS"] },
+  NOC: { role: "TREASURY" as Role, title: "NOC documents", stages: ["DOCUMENTS"] },
 } as const;
 export type DocKind = keyof typeof DOC_KINDS;
 export const docKindFor = (role: Role) => (Object.keys(DOC_KINDS) as DocKind[]).find((k) => DOC_KINDS[k].role === role) ?? null;
@@ -463,6 +479,7 @@ export async function uploadDocsByName(a: Actor, kind: DocKind, list: { name: st
     try {
       if (kind === "LOAD_CHART") await wf.addLoadChart(a, r.id, f);
       else if (kind === "CATALOGUE") await wf.addCatalogue(a, r.id, [f]);
+      else if (kind === "NOC") await wf.addNoc(a, r.id, f);
       else { if (r.x.docs?.rc) throw new RuleError("RC already uploaded."); await wf.addRc(a, r.id, f); r.x.docs = { ...(r.x.docs ?? { catalogue: false, noc: null }), rc: true }; }
       out.push({ file: f.name, crane: r.equipmentId, ok: true, text: `Saved to ${r.equipmentId} (${STAGE_LABEL[r.stage]})` });
     } catch (e) {

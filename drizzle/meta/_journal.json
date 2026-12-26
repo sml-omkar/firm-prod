@@ -43,6 +43,13 @@
       "when": 1797905712918,
       "tag": "0005_claim_kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798108521831,
+      "tag": "0006_sales_expected_metrics",
+      "breakpoints": true
     }
   ]
 }
