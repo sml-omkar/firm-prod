@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { requireActor } from "@/lib/auth";
 import { getDb, schema } from "@/db";
 import { cycleEvents, stageCounts } from "@/lib/queries";
+import { canSeeInactive } from "@/lib/access";
 import { getImport } from "@/lib/workflow";
 import { Card, PageHead, StageChip, Empty } from "@/components/ui";
 import { ActionForm } from "@/components/ActionForm";
@@ -19,12 +20,13 @@ export default async function CyclePage({ params, searchParams }: { params: Prom
   const db = await getDb();
   const [cy] = await db.select().from(schema.cycles).where(eq(schema.cycles.id, Number(id)));
   if (!cy) notFound();
-  const counts = await stageCounts(cy.id);
+  const counts = await stageCounts(cy.id, a);
   const n = (st: string) => counts.filter((x) => x.stage === st).reduce((s, x) => s + x.n, 0);
   const fp = a.role === "FPNA";
   const open = cy.status === "OPEN";
   const imp = fp && sp.import ? await getImport(a, sp.import).catch(() => null) : null;
-  const all = await db.select({ route: schema.cranes.route }).from(schema.cranes).where(eq(schema.cranes.cycleId, cy.id));
+  const routeVisible = [eq(schema.cranes.cycleId, cy.id), ...(canSeeInactive(a) ? [] : [eq(schema.cranes.active, true)])];
+  const all = await db.select({ route: schema.cranes.route }).from(schema.cranes).where(and(...routeVisible));
   const routes = { BU: all.filter((x) => x.route === "BU").length, SALE: all.filter((x) => x.route === "SALE").length, KEEP: all.filter((x) => x.route === "KEEP").length };
   const log = await cycleEvents(cy.id);
 
@@ -70,7 +72,7 @@ export default async function CyclePage({ params, searchParams }: { params: Prom
               <table className="tbl"><thead><tr><th>Row</th><th>Equipment ID</th><th>Result</th><th>Notes</th></tr></thead>
                 <tbody>{imp.rows.map((r) => (
                   <tr key={r.row} className={r.errors.length ? "bg-red-50" : ""}><td>{r.row}</td><td>{r.equipmentId || "—"}</td>
-                    <td className="text-xs">{r.errors.length ? "Error" : r.data!.rg && !r.data!.oldFleet ? "RG, not old → Maintenance review" : `${r.data!.rg ? "RG" : "NRG"}${r.data!.oldFleet ? " · Old Fleet" : ""} → review`}</td>
+                    <td className="text-xs">{r.errors.length ? "Error" : r.data!.active === false ? "Inactive → Maintenance review" : r.data!.rg && !r.data!.oldFleet ? "RG, not old → Maintenance review" : `${r.data!.rg ? "RG" : "NRG"}${r.data!.oldFleet ? " · Old Fleet" : ""} → review`}</td>
                     <td className="text-xs">{[...r.errors, ...r.warnings].join(" ")}</td></tr>))}
                 </tbody></table>
             </div>

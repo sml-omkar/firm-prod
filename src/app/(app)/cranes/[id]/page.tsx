@@ -80,6 +80,8 @@ function ActionPanel({ a, d }: { a: Actor; d: Detail }) {
   const h = { craneId: c.id };
   const forms: React.ReactNode[] = [];
   const today = todayIST();
+  if (c.active === false) forms.push(
+    <p key="inactive" className="rounded-md bg-slate-100 px-3 py-2 text-sm text-slate-700">Inactive crane: only FP&A and Maintenance can view it. Saving either Maintenance review activates it; NRG cranes then appear in Business Team review.</p>);
 
   // Reviews
   if (stage === "IN_REVIEW") {
@@ -323,7 +325,7 @@ function closedText(d: Detail) {
     case "SOLD": case "SCRAPPED": return `${c.outcome === "SOLD" ? "Sold" : "Scrapped"} · asset retired in SAP ${c.retirementNo ?? c.soNo ?? ""}`;
     case "RENTED": return `Retained – rented domestically · ${c.rentalSoNo} · ${fmtDate(c.rentalStart)} to ${fmtDate(c.rentalEnd)}`;
     case "KEPT": return `Retained in fleet${c.routeReason ? ` – ${c.routeReason}` : " – NRG that Sales can rent"}`;
-    case "NOT_IN_FIRM": return "Out of scope – RG, not old fleet, and deployable after Maintenance review";
+    case "NOT_IN_FIRM": return "Out of scope – Not in FIRM after the required reviews";
     case "CARRIED_FORWARD": return "Carried to next cycle – still open when the cycle closed";
     default: return "Closed";
   }
@@ -337,7 +339,7 @@ function Details({ a, d }: { a: Actor; d: Detail }) {
       <KV items={[
         ["Make / model", `${c.make} ${c.model}`], ["Type", c.craneType], ["Capacity", `${Number(c.capacityT)} T`], ["Configuration", c.configuration ?? ""],
         ["YOM", `${c.yom} (${new Date().getFullYear() - c.yom} y)`], ["Serial no.", c.serialNo ?? ""], ["Registration", bu ? "" : c.registrationNo ?? ""],
-        ["Class", bu ? "" : `${c.rg ? "RG" : "NRG"}${c.oldFleet ? " · Old Fleet" : ""}`], ["Yield", bu ? "" : pct(c.yieldPct)], ["Utilisation", bu ? "" : pct(c.utilPct)],
+        ["Class", bu ? "" : `${c.rg ? "RG" : "NRG"}${c.oldFleet ? " · Old Fleet" : ""}`], ["Crane status", c.active ? "Active" : "Inactive"], ["Yield", bu ? "" : pct(c.yieldPct)], ["Utilisation", bu ? "" : pct(c.utilPct)],
         ["Capitalisation cost", d.showMpp ? inr(c.capCost) : ""], ["WDV", d.showMpp ? inr(c.wdv) : ""],
         ["MPP", d.showMpp ? inr(c.mpp) : ""], ["MRP", d.showMpp ? inr(c.mrp) : ""],
         ["Sale benchmark", d.showMpp ? `${inr(saleBenchmark(c))} (higher of MPP, MRP)` : ""],

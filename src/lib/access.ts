@@ -10,10 +10,11 @@ import { fmtDate, todayIST, daysBetween } from "./format";
 export type CraneRow = {
   id: number; equipmentId: string; stage: string; outcome: string | null; rg: boolean; oldFleet: boolean;
   route: string | null; proposedRoute: string | null; saleMode: string; approverRole: string | null; approvalKind: string | null;
-  salesMarketable: boolean | null; maintDeployable: boolean | null; offerBus: string | null; offerEnds: string | null;
+  active?: boolean; salesMarketable: boolean | null; maintDeployable: boolean | null; offerBus: string | null; offerEnds: string | null;
   awardBidId: number | null; nocStatus: string | null; lockedAt: Date | null; soEnd: string | null; availableFrom?: string | null; claimId: number | null;
 };
 
+export const canSeeInactive = (a: Actor) => a.role === "FPNA" || a.role === "MAINTENANCE";
 export const canSeeMpp = (a: Actor) => MPP_ROLES.includes(a.role);
 export const canSeeQuotes = (a: Actor) => QUOTE_ROLES.includes(a.role);
 export const canSeeAllBids = (a: Actor) => BID_ROLES.includes(a.role);
@@ -26,6 +27,7 @@ export function offeredTo(c: Pick<CraneRow, "offerBus">): string[] {
 /** Can this person open this crane at all? BUs: cranes offered to their BU (live offer, or later while it can still be
  *  claimed back – no prices or quotes are shown to BUs) and cranes awarded to their BU. */
 export function canViewCrane(a: Actor, c: CraneRow, awardedBu?: string | null): boolean {
+  if (c.active === false && !canSeeInactive(a)) return false;
   if (!isBu(a)) return true;
   if (!a.buCode) return false;
   if (awardedBu === a.buCode) return true;
@@ -45,7 +47,7 @@ export function pendingWith(c: CraneRow, docs?: PendingDoc, bidsIn?: Set<string>
   switch (c.stage as Stage) {
     case "IN_REVIEW": {
       const r: Role[] = [];
-      if (!c.rg && c.salesMarketable === null) r.push("SALES");
+      if (c.active !== false && !c.rg && c.salesMarketable === null) r.push("SALES");
       if (c.maintDeployable === null) r.push("MAINTENANCE");
       return r;
     }
@@ -76,7 +78,7 @@ export function isMyAction(a: Actor, c: CraneRow, docs?: PendingDoc, bidsIn?: Se
   const roles = pendingWith(c, docs, bidsIn);
   if (!roles.includes(a.role)) return false;
   if (a.role === "BU") return !!a.buCode && offeredTo(c).includes(a.buCode) && !bidsIn?.has(a.buCode);
-  if (a.role === "SALES" && c.stage === "IN_REVIEW") return !c.rg;
+  if (a.role === "SALES" && c.stage === "IN_REVIEW") return !c.rg && c.active !== false;
   return true;
 }
 
@@ -109,7 +111,7 @@ export function subStatus(c: CraneRow & { rentalDue?: string | null }, docs?: Pe
   switch (c.stage as Stage) {
     case "IN_REVIEW": {
       const w: string[] = [];
-      if (!c.rg && c.salesMarketable === null) w.push("Sales");
+      if (c.active !== false && !c.rg && c.salesMarketable === null) w.push("Sales");
       if (c.maintDeployable === null) w.push("Maintenance");
       return w.length ? `Waiting for ${w.join(" and ")} review` : "Review complete";
     }

@@ -4,7 +4,7 @@ import { getDb, schema } from "@/db";
 import type { Actor } from "./actor";
 import { AccessDenied } from "./actor";
 import {
-  canSeeAllBids, canSeeMpp, canSeeQuotes, canViewCrane, isBu, isMyAction, offeredTo, pendingWith, subStatus,
+  canSeeAllBids, canSeeInactive, canSeeMpp, canSeeQuotes, canViewCrane, isBu, isMyAction, offeredTo, pendingWith, subStatus,
   type CraneRow, type PendingDoc,
 } from "./access";
 import type { Stage } from "./stages";
@@ -18,11 +18,12 @@ import { daysBetween, todayIST } from "./format";
 const { cranes, bids, quotes, claims, files, events, cycles } = schema;
 type Crane = typeof schema.cranes.$inferSelect;
 
-export async function listCycles() {
+export async function listCycles(a?: Actor) {
   const db = await getDb();
   const cy = await db.select().from(cycles).orderBy(desc(cycles.id));
+  const visible = a && !canSeeInactive(a) ? [eq(cranes.active, true)] : [];
   const counts = await db.select({ cycleId: cranes.cycleId, stage: cranes.stage, outcome: cranes.outcome, n: sql<number>`count(*)::int` })
-    .from(cranes).groupBy(cranes.cycleId, cranes.stage, cranes.outcome);
+    .from(cranes).where(visible.length ? and(...visible) : undefined).groupBy(cranes.cycleId, cranes.stage, cranes.outcome);
   return cy.map((c) => {
     const mine = counts.filter((x) => x.cycleId === c.id);
     const total = mine.reduce((s, x) => s + Number(x.n), 0);
@@ -60,7 +61,7 @@ async function extras(ids: number[]) {
 }
 
 export interface RegisterRow {
-  id: number; equipmentId: string; title: string; yom: number; age: number; stage: Stage; outcome: string | null;
+  id: number; equipmentId: string; title: string; yom: number; age: number; stage: Stage; outcome: string | null; active?: boolean;
   sub: string; route: string | null; pending: Role[]; mine: boolean; daysInStage: number; flags: string[];
   location: string | null; cycleId: number;
   x: RowExtra;
@@ -132,10 +133,10 @@ export async function listCranes(a: Actor, opts: { cycleId?: number | "all"; vie
     const docs = ex.docs.get(c.id), rep = ex.replies.get(c.id) ?? new Set<string>();
     const mine = isMyAction(a, row, docs, rep);
     if (opts.view === "mine" && !mine) continue;
-    const flags = isBu(a) ? [] : [c.rg ? "RG" : "NRG", ...(c.oldFleet ? ["Old Fleet"] : []), ...(c.maintDeployable === false ? ["Non-Deployable"] : [])];
+    const flags = isBu(a) ? [] : [c.rg ? "RG" : "NRG", ...(c.oldFleet ? ["Old Fleet"] : []), ...(c.maintDeployable === false ? ["Non-Deployable"] : []), ...(c.active === false ? ["Inactive"] : [])];
     out.push({
       id: c.id, equipmentId: c.equipmentId, title: `${c.make} ${c.model} · ${Number(c.capacityT)} T ${c.craneType}`,
-      yom: c.yom, age: year - c.yom, stage: c.stage as Stage, outcome: c.outcome,
+      yom: c.yom, age: year - c.yom, stage: c.stage as Stage, outcome: c.outcome, active: c.active,
       sub: subStatus({ ...row, rentalDue: ex.rentalDue.get(c.id) }, docs, rep, awardedBu, {
         quoteCount: allQuotes.filter((q) => q.craneId === c.id && q.status === "OPEN" && q.kind === c.saleMode).length,
         sentQuote: (() => { const q = sentQuotes.find((x) => x.craneId === c.id && (quoteKindsFor(a.role) as string[]).includes(x.kind)); if (!q) return null;
@@ -190,10 +191,11 @@ export async function listCranes(a: Actor, opts: { cycleId?: number | "all"; vie
   return out;
 }
 
-export async function stageCounts(cycleId: number) {
+export async function stageCounts(cycleId: number, a?: Actor) {
   const db = await getDb();
+  const visible = [eq(cranes.cycleId, cycleId), ...((a && !canSeeInactive(a)) ? [eq(cranes.active, true)] : [])];
   const rows = await db.select({ stage: cranes.stage, outcome: cranes.outcome, n: sql<number>`count(*)::int` }).from(cranes)
-    .where(eq(cranes.cycleId, cycleId)).groupBy(cranes.stage, cranes.outcome);
+    .where(and(...visible)).groupBy(cranes.stage, cranes.outcome);
   return rows.map((r) => ({ ...r, n: Number(r.n) }));
 }
 
@@ -273,6 +275,7 @@ export async function inboxCount(a: Actor) {
     id: cranes.id,
     stage: cranes.stage,
     rg: cranes.rg,
+    active: cranes.active,
     salesMarketable: cranes.salesMarketable,
     maintDeployable: cranes.maintDeployable,
     offerBus: cranes.offerBus,
@@ -302,10 +305,11 @@ export async function inboxCounts(a: Actor) {
   return { total: rows.length, rows, byStage };
 }
 
-export async function dashboard(cycleId: number | null) {
+export async function dashboard(cycleId: number | null, a?: Actor) {
   const db = await getDb();
   const s = await getSettings();
-  const all = cycleId ? await db.select().from(cranes).where(eq(cranes.cycleId, cycleId)) : await db.select().from(cranes);
+  const rows = cycleId ? await db.select().from(cranes).where(eq(cranes.cycleId, cycleId)) : await db.select().from(cranes);
+  const all = a && !canSeeInactive(a) ? rows.filter((c) => c.active) : rows;
   const ids = all.map((c) => c.id);
   const approved = ids.length ? await db.select().from(quotes).where(and(inArray(quotes.craneId, ids), eq(quotes.status, "APPROVED"))) : [];
   const realised = approved.reduce((sum, q) => sum + Number(q.value), 0);

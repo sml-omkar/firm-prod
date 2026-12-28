@@ -24,10 +24,12 @@ Start again from empty: `npm run db:reset` (then `npm run db:demo` for sample cr
 
 **Bulk worklists:** each person's "My actions" page is a table they can fill for many cranes at once – Sales (marketable / not, with expected rental months, expected yield and expected utilisation when Marketable), Maintenance (condition, readings; load chart optional), Strategy (offer to BUs), Marketing (catalogues), Insurance (RCs), Treasury (NOC with hypothecation and upload), SCM Head / CEO / MD (prices). Select rows and use "Apply to selected" to fill the same value; only changed rows are saved, and any row with a problem is listed by crane ID while the others save. Maintenance’s review grid keeps all cranes under review available: “Not reviewed” is the default, while “Reviewed” and “All” include completed reviews for changes.
 
+**Active / inactive cranes:** the FP&A fleet upload includes an **Active/Inactive** column (blank means Active). Inactive cranes are visible only to FP&A and Maintenance. Saving either **Deployable** or **Non-Deployable** in Maintenance activates the crane; NRG cranes then appear in Business Team’s Sales review and continue through the normal workflow.
+
 ## Check it works
 
 ```bash
-npm test          # 71 automated tests: whole flow, access control, NOC and Sales forecast rules, and the bugs found in the old FIRM
+npm test          # 75 automated tests: whole flow, access control, active/inactive cranes, NOC and Sales forecast rules, and the bugs found in the old FIRM
 npm run build     # production build
 ```
 

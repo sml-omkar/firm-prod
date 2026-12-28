@@ -203,11 +203,11 @@ export async function commitImport(a: Actor, token: string) {
         yom: d.yom, yieldPct: String(d.yieldPct),
         mrp: d.mrp === null ? null : String(d.mrp), wdv: d.wdv === null ? null : String(d.wdv), capCost: d.capCost === null ? null : String(d.capCost),
         minScrap: d.minScrap === null ? null : String(d.minScrap), maxScrap: d.maxScrap === null ? null : String(d.maxScrap),
-        utilPct: String(d.utilPct), sapStatus: d.sapStatus, soNumber: d.soNumber, soStart: d.soStart, soEnd: d.soEnd, availableFrom: d.availableFrom,
+        utilPct: String(d.utilPct), sapStatus: d.sapStatus, active: d.active, soNumber: d.soNumber, soStart: d.soStart, soEnd: d.soEnd, availableFrom: d.availableFrom,
         mpp: d.mpp === null ? null : String(d.mpp), rg: d.rg, oldFleet: d.oldFleet,
         stage: "IN_REVIEW", outcome: null,
       }).returning();
-      await log(c, a, "Added to cycle", `${d.rg ? "RG" : "NRG"}${d.oldFleet ? " · Old Fleet" : ""} · age ${d.age}`);
+      await log(c, a, "Added to cycle", `${d.active ? "" : "Inactive · "}${d.rg ? "RG" : "NRG"}${d.oldFleet ? " · Old Fleet" : ""} · age ${d.age}`);
       inReview++;
     } catch {
       // unique (cycle, equipment) – skip silently, it was added meanwhile
@@ -227,7 +227,7 @@ const stageFor = (r: Route): Stage => (r === "KEEP" ? "CLOSED" : "DOCUMENTS");
 /** As soon as Sales (NRG only) and Maintenance are done, the route is applied automatically. FP&A can change it later with a reason. */
 async function afterReview(c0: Crane, a: Actor) {
   const c = await loadCrane(c0.id);
-  if (c.stage !== "IN_REVIEW") return;
+  if (c.stage !== "IN_REVIEW" || c.active === false) return;
   const salesDone = c.rg || c.salesMarketable !== null;
   if (!salesDone || c.maintDeployable === null) return;
   const route = proposeRoute(c);
@@ -237,7 +237,7 @@ async function afterReview(c0: Crane, a: Actor) {
     outcome: notInFirm ? "NOT_IN_FIRM" : route === "KEEP" ? "KEPT" : null,
   }, { stage: stageFor(route) });
   await log(c, SYSTEM(a), "Route set automatically",
-    notInFirm ? "Not in FIRM – RG, not old, deployable" : `${ROUTE_TEXT[route]} – ${routeWhy(c)}`);
+    notInFirm ? `Not in FIRM – ${c.salesMarketable === true ? "Marketable and deployable" : "RG, not old, deployable"}` : `${ROUTE_TEXT[route]} – ${routeWhy(c)}`);
 }
 function routeWhy(c: Crane) {
   if (c.maintDeployable === false) return "Non-Deployable";
@@ -274,6 +274,7 @@ export async function salesReview(a: Actor, craneId: number, input: { marketable
   const c = await loadCrane(craneId);
   needStage(c, "IN_REVIEW");
   if (c.rg) throw new RuleError("Sales reviews NRG cranes only.");
+  if (c.active === false) throw new RuleError("Inactive cranes must be reviewed by Maintenance before Business Team review.");
   const changing = c.salesMarketable !== null;
   const note = cleanText(input.note, 300);
   if (changing && note.length < 5) throw new RuleError("You already reviewed this crane. Give a reason for the change.");
@@ -314,6 +315,7 @@ export async function maintReview(a: Actor, craneId: number, input: {
   const c = await loadCrane(craneId);
   needStage(c, "IN_REVIEW");
   const changing = c.maintDeployable !== null;
+  const activating = c.active === false;
   if (changing && cleanText(input.changeNote).length < 5) throw new RuleError("You already reviewed this crane. Give a reason for the change.");
   const reason = input.deployable ? null : needText(input.reason, "Reason for Non-Deployable", 5);
   const hours = needNumber(input.hours, "Hours (HMR)", { min: 0 });
@@ -333,10 +335,11 @@ export async function maintReview(a: Actor, craneId: number, input: {
 
   await move(c, {
     maintDeployable: input.deployable, maintReason: reason, hours: String(hours), km: km === null ? null : String(km),
-    readingDate, location, state, locationType, workingStatus, maintBy: a.name, maintAt: new Date(),
+    readingDate, location, state, locationType, workingStatus, maintBy: a.name, maintAt: new Date(), active: true,
   });
   await log(c, a, changing ? "Maintenance review changed" : "Maintenance review",
-    `${input.deployable ? "Deployable" : "Non-Deployable – " + reason} · ${hours} h${km !== null ? ` · ${km} km` : ""} · ${location}` + (changing ? ` · ${cleanText(input.changeNote)}` : ""));
+    `${input.deployable ? "Deployable" : "Non-Deployable – " + reason} · ${hours} h${km !== null ? ` · ${km} km` : ""} · ${location}`
+      + (activating ? " · Activated after Maintenance review" : "") + (changing ? ` · ${cleanText(input.changeNote)}` : ""));
   await afterReview(c, a);
 }
 

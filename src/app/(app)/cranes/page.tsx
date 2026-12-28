@@ -13,7 +13,7 @@ export default async function Cranes({ searchParams }: { searchParams: Promise<R
   const view = (["open", "all", "closed"].includes(sp.view ?? "") ? sp.view : "open") as View;
   const onlyMine = sp.mine === "1";
   const bu = a.role === "BU";
-  const cycles = bu ? [] : await listCycles();
+  const cycles = bu ? [] : await listCycles(a);
   const cycleId = sp.cycle === "all" ? "all" : sp.cycle ? Number(sp.cycle) : undefined;
   const filters = { q: sp.q, stage: sp.stage, cycleId, cls: sp.cls, old: sp.old, deploy: sp.deploy } as const;
   let rows = await listCranes(a, { ...filters, view });

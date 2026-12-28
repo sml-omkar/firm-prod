@@ -286,6 +286,65 @@ This file maps the change requests from this working session to the implementati
 - The grid still defaults to **Not reviewed** when unreviewed cranes exist. **Reviewed** and **All** now correctly include completed Maintenance reviews so they can be inspected or changed.
 - The navigation/action badge continues to use the existing `mine` / pending-action rules; it is separate from the review worklist contents.
 
+## 13. Support Active/Inactive cranes in FP&A upload and Maintenance activation
+
+**Request:** FP&A must be able to upload active and inactive cranes. Only FP&A and Maintenance should see inactive cranes. When Maintenance reviews an inactive crane as either Deployable or Non-Deployable, it should become active and enter the normal flow; NRG cranes should then appear in Business Team review.
+
+**Changed files:**
+
+- `src/db/schema.ts`
+- `drizzle/0007_crane_active.sql` and `drizzle/meta/0007_snapshot.json` / `_journal.json` (new migration)
+- `src/lib/importer.ts`
+- `src/lib/workflow.ts`
+- `src/lib/access.ts`
+- `src/lib/queries.ts`
+- `src/app/(app)/page.tsx`
+- `src/app/(app)/cranes/page.tsx`
+- `src/app/(app)/cranes/[id]/page.tsx`
+- `src/app/(app)/cycles/page.tsx`
+- `src/app/(app)/cycles/[id]/page.tsx`
+- `src/components/CraneTable.tsx`
+- `src/components/Worklists.tsx`
+- `tests/active.test.ts` (new)
+- `README.md`
+- `HANDOVER.md`
+- `REQUESTED_CHANGES.md`
+
+**Implementation:**
+
+- Added `cranes.active` as a non-null boolean with default `true` through migration `0007_crane_active.sql`; existing cranes remain Active.
+- Added an optional **Active/Inactive** column to the FP&A fleet template and parser. Values are validated as Active or Inactive, and a blank value defaults to Active. Import preview and audit logs identify inactive rows.
+- Added `canSeeInactive()` for FP&A and Maintenance and applied the inactive-crane restriction in `canViewCrane()`. This covers crane details and file downloads; list, export, inbox, cycle and dashboard reads apply the same visibility rule to inactive rows and counts.
+- While a crane is inactive, `pendingWith()` does not assign Sales review. Maintenance is the pending team, and direct `salesReview()` calls are rejected. `afterReview()` does not route an inactive crane.
+- `maintReview()` now sets `active = true` after either valid Deployable or Non-Deployable review and records activation in the audit event. NRG cranes then appear in Business Team review; RG cranes continue through the existing RG rules.
+- Added inactive labels to the register, review grids and crane details, plus an explanatory crane-page notice.
+- Added tests for import/default validation, role visibility and aggregate counts, pending-team behavior, both Maintenance activation outcomes, and the subsequent Business Team flow.
+
+## 14. Close Marketable + Deployable cranes as Not in FIRM
+
+**Request:** When Business Team marks a crane **Marketable** and Maintenance marks it **Deployable**, the crane must leave the FIRM cycle as `CLOSED` / `NOT_IN_FIRM`, whether it is Old Fleet or not Old Fleet. This must work regardless of which review is completed first.
+
+**Changed files:**
+
+- `src/lib/rules.ts`
+- `src/lib/workflow.ts`
+- `src/lib/stages.ts`
+- `src/app/(app)/cranes/[id]/page.tsx`
+- `tests/flow.test.ts`
+- `tests/not-in-firm.test.ts` (new)
+- `README.md`
+- `HANDOVER.md`
+- `REQUESTED_CHANGES.md`
+
+**Implementation:**
+
+- `isNotInFirm()` now closes a crane when Maintenance is Deployable and either it is young RG or Business Team has marked it Marketable. Marketable + Deployable therefore applies to both Old Fleet and non-Old-Fleet NRG cranes.
+- `proposeRoute()` gives Marketable + Deployable priority over Old Fleet BU routing. The internal route remains `KEEP`, while the final outcome is `NOT_IN_FIRM` and the stage is `CLOSED`.
+- Routing works in either review order because the final route is recalculated after both required reviews are present.
+- Existing young-RG Deployable → `NOT_IN_FIRM` behavior is preserved. Non-deployable cranes still follow the sale/scrap route.
+- Updated the automatic routing reason, outcome label, closed-crane explanation and flow expectation. Added regression coverage for Old Fleet and young NRG cranes with both review orders.
+- `EXIT_OUTCOMES` remains `TRANSFERRED`, `SOLD` and `SCRAPPED`; this change does not make `NOT_IN_FIRM` a permanent exit from future cycles. No database migration is required.
+
 ## Requests handled without production code changes
 
 ### Demo-data deletion instructions
@@ -299,7 +358,7 @@ Reviewed the architecture, workflow, security, tests, and production readiness. 
 ## Verification performed
 
 - `npm run typecheck` — passed.
-- `npm test` — **71/71 tests passed across 9 test files**, including the new NOC, Sales forecast and Excel tests.
+- `npm test` — **75/75 tests passed across 11 test files**, including the new active/inactive, Marketable + Deployable routing, NOC, Sales forecast and Excel tests.
 - `npm run build` — production build passed.
 - `git diff --check` — passed.
 - Checked that no root-layout revalidation calls remain.
@@ -308,3 +367,5 @@ Reviewed the architecture, workflow, security, tests, and production readiness. 
 - Checked that NOC upload validation, hypothecation enforcement, hold reasons, and bulk/Excel paths are covered by tests.
 - Checked that Marketable Sales reviews require and save expected yield/utilisation without changing fleet metrics.
 - Checked that the Maintenance review grid receives all `IN_REVIEW` rows while its default filter remains Not reviewed.
+- Checked that inactive cranes are restricted to FP&A and Maintenance and activate after either Maintenance outcome.
+- Checked that Old Fleet and young NRG Marketable + Deployable cranes close as `NOT_IN_FIRM` in either review order, while `EXIT_OUTCOMES` remains unchanged.

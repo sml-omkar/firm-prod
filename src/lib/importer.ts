@@ -22,6 +22,7 @@ export const COLUMNS = [
   { key: "minScrap", header: "Min scrap value (₹)", required: false, help: "Lowest acceptable scrap value" },
   { key: "maxScrap", header: "Max scrap value (₹)", required: false, help: "Scrap approvals compare against this" },
   { key: "sapStatus", header: "SAP status", required: false, help: "On rent / Idle (Sold cranes are rejected)" },
+  { key: "active", header: "Active/Inactive", required: false, help: "Active or Inactive; blank = Active. Inactive cranes are visible only to FP&A and Maintenance until Maintenance review." },
   { key: "soNumber", header: "SO number", required: false, help: "If on rent" },
   { key: "soStart", header: "SO start", required: false, help: "YYYY-MM-DD" },
   { key: "soEnd", header: "SO end", required: false, help: "YYYY-MM-DD" },
@@ -34,6 +35,7 @@ const ALIASES: Record<string, Key> = {
   "capacity (t)": "capacityT", capacity: "capacityT", configuration: "configuration",
   "serial no.": "serialNo", "serial no": "serialNo", "registration no.": "registrationNo", "registration no": "registrationNo",
   yom: "yom", "yield %": "yieldPct", "utilisation %": "utilPct", "utilization %": "utilPct",
+  "active/inactive": "active", active: "active", "crane status": "active",
   "capitalisation cost (₹)": "capCost", "capitalization cost (₹)": "capCost", "capitalisation cost": "capCost", "cap cost": "capCost",
   "wdv (₹)": "wdv", wdv: "wdv", "mrp (₹)": "mrp", mrp: "mrp",
   "min scrap value (₹)": "minScrap", "min scrap value": "minScrap", "max scrap value (₹)": "maxScrap", "max scrap value": "maxScrap",
@@ -52,7 +54,7 @@ export interface ParsedRow {
     configuration: string | null; serialNo: string | null; registrationNo: string | null;
     yom: number; yieldPct: number; utilPct: number; mpp: number | null;
     mrp: number | null; wdv: number | null; capCost: number | null; minScrap: number | null; maxScrap: number | null;
-    sapStatus: string; soNumber: string | null; soStart: string | null; soEnd: string | null; availableFrom: string | null;
+    sapStatus: string; active: boolean; soNumber: string | null; soStart: string | null; soEnd: string | null; availableFrom: string | null;
     rg: boolean; oldFleet: boolean; age: number;
   } | null;
 }
@@ -61,7 +63,7 @@ export async function buildTemplate(): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet("Fleet");
   ws.addRow(COLUMNS.map((c) => c.header + (c.required ? " *" : "")));
-  ws.addRow(["SML-0101", "Liebherr", "LTM 1090-4.1", "Telescopic", 90, "4-section boom", "LTM1090-99101", "MH-01-AB-1234", 2004, 1.4, 34, 42000000, 3100000, 2500000, 2800000, 1900000, 2430000, "Idle", "", "", ""]);
+  ws.addRow(["SML-0101", "Liebherr", "LTM 1090-4.1", "Telescopic", 90, "4-section boom", "LTM1090-99101", "MH-01-AB-1234", 2004, 1.4, 34, 42000000, 3100000, 2500000, 2800000, 1900000, 2430000, "Idle", "Active", "", "", "", ""]);
   ws.getRow(1).font = { bold: true, color: { argb: "FFFFFFFF" } };
   ws.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF1F2937" } };
   ws.columns.forEach((col, i) => { col.width = Math.max(14, COLUMNS[i].header.length + 4); });
@@ -163,6 +165,9 @@ export async function parseWorkbook(bytes: Buffer, s: Settings, year = new Date(
     const sap = t("sapStatus") || "Idle";
     if (/^sold$/i.test(sap)) errors.push("SAP status is Sold – a sold crane can't enter an exit cycle.");
     else if (!/^(on rent|idle)$/i.test(sap)) errors.push("SAP status must be On rent or Idle.");
+    const activeText = t("active").toLowerCase();
+    if (activeText && !["active", "inactive"].includes(activeText)) errors.push("Active/Inactive must be Active or Inactive.");
+    const active = activeText !== "inactive";
     const soNumber = t("soNumber") || null;
     const soStart = toDate(get("soStart"));
     const soEnd = toDate(get("soEnd"));
@@ -191,7 +196,7 @@ export async function parseWorkbook(bytes: Buffer, s: Settings, year = new Date(
         configuration: t("configuration") || null, serialNo: serial, registrationNo: reg,
         yom: yom as number, yieldPct: y as number, utilPct: u as number,
         mpp, mrp, wdv, capCost, minScrap, maxScrap,
-        sapStatus: /^on rent$/i.test(sap) ? "On rent" : "Idle", soNumber,
+        sapStatus: /^on rent$/i.test(sap) ? "On rent" : "Idle", active, soNumber,
         soStart: (soStart as string | null) ?? null, soEnd: (soEnd as string | null) ?? null,
         availableFrom: (availableFrom as string | null) ?? (soEnd as string | null) ?? null,
         rg: f.rg, oldFleet: f.oldFleet, age: f.age,

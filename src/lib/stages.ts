@@ -32,7 +32,7 @@ export const OUTCOME_LABEL: Record<Outcome, string> = {
   SOLD: "Sold",
   SCRAPPED: "Scrapped",
   RENTED: "Retained – rented domestically",
-  NOT_IN_FIRM: "Out of scope (RG)",
+  NOT_IN_FIRM: "Not in FIRM",
   KEPT: "Retained in fleet",
   CARRIED_FORWARD: "Carried to next cycle",
 };

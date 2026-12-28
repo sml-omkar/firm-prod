@@ -52,6 +52,7 @@ export const cranes = pgTable("cranes", {
   yieldPct: numeric("yield_pct").notNull(),
   utilPct: numeric("util_pct").notNull(),
   sapStatus: text("sap_status").notNull().default("Idle"),
+  active: boolean("active").notNull().default(true), // Inactive cranes are visible only to FP&A and Maintenance until Maintenance review
   soNumber: text("so_number"),
   soStart: date("so_start"),
   soEnd: date("so_end"),

@@ -10,7 +10,7 @@ import { fmtDate, todayIST, addDays } from "@/lib/format";
 export default async function Cycles() {
   const a = await requireActor();
   if (a.role === "BU") notFound();
-  const cycles = await listCycles();
+  const cycles = await listCycles(a);
   const open = cycles.find((c) => c.status === "OPEN");
   return (
     <>

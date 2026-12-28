@@ -96,7 +96,7 @@ describe("reviews and finalise", () => {
     expect(e4.rg).toBe(true);
     await expect(wf.salesReview(await as(db, "SALES"), e4.id, { marketable: true, months: 3 })).rejects.toThrow(/NRG/);
     await review("E1");                         // old → BU
-    await review("E2", { marketable: true });   // young NRG, Sales can rent → keep
+    await review("E2", { marketable: true });   // young NRG, Marketable + Deployable → Not in FIRM
     await review("E3", { deployable: false });  // non-deployable → sale
     await review("E4");                         // old RG → BU, documents first
     expect((await craneByEq(db, "E1")).stage).toBe("DOCUMENTS");
@@ -106,7 +106,8 @@ describe("reviews and finalise", () => {
     expect((await craneByEq(db, "E1")).stage).toBe("OFFERED");
     expect((await craneByEq(db, "E4")).stage).toBe("OFFERED");
     expect((await craneByEq(db, "E3")).stage).toBe("DOCUMENTS");
-    expect((await craneByEq(db, "E2")).outcome).toBe("KEPT");
+    expect((await craneByEq(db, "E2")).outcome).toBe("NOT_IN_FIRM");
+    expect((await craneByEq(db, "E2")).stage).toBe("CLOSED");
   });
 
   it("Non-deployable needs a reason; invalid readings/hours blocked; load chart is optional", async () => {

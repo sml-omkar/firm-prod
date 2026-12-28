@@ -11,15 +11,17 @@ export function computeFlags(yom: number, yieldPct: number, utilPct: number, s: 
   };
 }
 
-/** Young RG cranes are out of scope only after Maintenance confirms they are deployable. */
-export function isNotInFirm(c: { rg: boolean; oldFleet: boolean; maintDeployable: boolean | null }): boolean {
-  return c.rg && !c.oldFleet && c.maintDeployable === true;
+/** Young RG cranes and Marketable + Deployable NRG cranes are out of scope after both reviews. */
+export function isNotInFirm(c: { rg: boolean; oldFleet: boolean; maintDeployable: boolean | null; salesMarketable?: boolean | null }): boolean {
+  return c.maintDeployable === true && ((c.rg && !c.oldFleet) || c.salesMarketable === true);
 }
 
 /** Proposed route after the required reviews are complete. */
-// Non-deployable -> sale/scrap. Old Fleet -> BUs. NRG that Sales can rent (marketable) and isn't old -> keep. Other NRG -> BUs.
+// Non-deployable -> sale/scrap. Marketable + deployable -> close as Not in FIRM before Old Fleet routing.
+// Old Fleet -> BUs. Other NRG -> BUs; RG follows the existing RG rules.
 export function proposeRoute(c: { rg: boolean; oldFleet: boolean; maintDeployable: boolean | null; salesMarketable?: boolean | null }): "BU" | "SALE" | "KEEP" {
   if (c.maintDeployable === false) return "SALE";
+  if (c.salesMarketable === true && c.maintDeployable === true) return "KEEP";
   if (c.oldFleet) return "BU";
   if (!c.rg) return c.salesMarketable ? "KEEP" : "BU";
   return "KEEP";

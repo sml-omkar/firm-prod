@@ -40,7 +40,7 @@ export default async function Home() {
   const cy = await activeCycle();
   const all = await listCranes(a, { view: "open" });
   const mine = all.filter((x) => x.mine);
-  const d = LEADERS.includes(r) ? await dashboard(cy?.id ?? null) : null;
+  const d = LEADERS.includes(r) ? await dashboard(cy?.id ?? null, a) : null;
 
   const sections: Section[] = [];
   const table = (id: string, title: string, sub: string, rows: RegisterRow[], cols?: string[]) => {

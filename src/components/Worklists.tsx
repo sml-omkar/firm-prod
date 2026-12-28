@@ -21,7 +21,7 @@ function useGrid(rows: RegisterRow[], init: (r: RegisterRow) => Vals) {
   const [base, setBase] = useState<Record<number, Vals>>(start);
   const [vals, setVals] = useState<Record<number, Vals>>(start);
   // keep in sync when the server sends fresh rows after saving
-  const key = JSON.stringify(rows.map((r) => [r.id, r.x.salesMarketable, r.x.salesMonths, r.x.salesExpectedYieldPct, r.x.salesExpectedUtilPct, r.x.maintDeployable, r.stage, r.x.docs]));
+  const key = JSON.stringify(rows.map((r) => [r.id, r.active, r.x.salesMarketable, r.x.salesMonths, r.x.salesExpectedYieldPct, r.x.salesExpectedUtilPct, r.x.maintDeployable, r.stage, r.x.docs]));
   useEffect(() => { const s0 = start(); setBase(s0); setVals(s0); setSel(new Set()); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const changed = (id: number) => JSON.stringify(vals[id]) !== JSON.stringify(base[id]);
   const set = (id: number, k: string, v: string) => setVals((p) => ({ ...p, [id]: { ...p[id], [k]: v } }));
@@ -84,7 +84,7 @@ function CraneCell({ r, extra, first }: { r: RegisterRow; extra?: React.ReactNod
     <td className={`sticky ${first ? "left-0" : "left-10"} z-[1] min-w-[180px] bg-white shadow-[1px_0_0_#f1f5f9]`}>
       <Link href={`/cranes/${r.id}`} className="font-mono text-[13.5px] font-semibold tracking-tight text-slate-900 hover:text-brand">{r.equipmentId}</Link>
       <div className="text-xs text-slate-500">{r.x.make} {r.x.model} · {r.x.capacityT} T</div>
-      <div className="text-xs text-slate-500">{r.x.craneType} · YOM {r.yom} ({r.age} y){extra}</div>
+      <div className="text-xs text-slate-500">{r.x.craneType} · YOM {r.yom} ({r.age} y){r.active === false ? " · Inactive" : ""}{extra}</div>
     </td>
   );
 }

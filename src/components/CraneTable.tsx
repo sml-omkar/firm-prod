@@ -12,7 +12,7 @@ const varTone = (v: number | null) => (v === null ? "" : v < 0 ? "text-red-700" 
 const crane: Col = {
   key: "crane", label: "Equipment", cell: (r) => (
     <div className="min-w-[190px]">
-      <Link href={`/cranes/${r.id}`} className="font-mono text-[13.5px] font-semibold tracking-tight text-slate-900 hover:text-brand">{r.equipmentId}</Link>
+      <div className="flex items-center gap-2"><Link href={`/cranes/${r.id}`} className="font-mono text-[13.5px] font-semibold tracking-tight text-slate-900 hover:text-brand">{r.equipmentId}</Link>{r.active === false && <Pill tone="slate">Inactive</Pill>}</div>
       <div className="text-xs text-slate-500">{r.x.make} {r.x.model} · {r.x.capacityT} T {r.x.craneType} · {r.yom} ({r.age} y)</div>
     </div>
   ),
@@ -25,7 +25,7 @@ const days: Col = { key: "days", label: "Days here", right: true, cell: (r) => r
 const loc: Col = { key: "loc", label: "Location", cell: (r) => r.location ? <div className="text-xs"><div className="text-slate-700">{r.location}</div><div className="text-slate-500">{r.x.state}{r.x.workingStatus ? ` · ${r.x.workingStatus}` : ""}</div></div> : dash };
 const reviews: Col = { key: "reviews", label: "Sales · Maintenance", cell: (r) => (
   <div className="flex flex-col items-start gap-1">
-    {r.x.rg ? small("Sales: not needed (RG)") : r.x.salesMarketable === null ? <Pill tone="amber">Sales pending</Pill> : r.x.salesMarketable ? <Pill tone="green">Marketable · {r.x.salesMonths} m</Pill> : <Pill>Not marketable</Pill>}
+    {r.active === false ? <Pill tone="slate">Inactive – Maintenance first</Pill> : r.x.rg ? small("Sales: not needed (RG)") : r.x.salesMarketable === null ? <Pill tone="amber">Sales pending</Pill> : r.x.salesMarketable ? <Pill tone="green">Marketable · {r.x.salesMonths} m</Pill> : <Pill>Not marketable</Pill>}
     {r.x.maintDeployable === null ? <Pill tone="amber">Maintenance pending</Pill> : r.x.maintDeployable ? <Pill tone="green">Deployable</Pill> : <span title={r.x.maintReason ?? ""}><Pill tone="red">Non-Deployable</Pill></span>}
   </div>) };
 const maintInfo: Col = { key: "maint", label: "Condition · readings", cell: (r) => (
