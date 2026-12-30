@@ -28,6 +28,7 @@ export default async function CranePage({ params }: { params: Promise<{ id: stri
   const c = d.crane;
   const stage = c.stage as Stage;
   const bu = a.role === "BU";
+  const businessAction = hasBusinessTeamAction(a, d);
 
   const days = d.row?.daysInStage ?? 0;
   const waiting = d.fullStatus || ["IN_REVIEW", "DOCUMENTS"].includes(d.crane.stage) ? d.pending.map((p) => (p === "BU" ? "BUs" : ROLE_LABEL[p])).join(", ") : "";
@@ -35,7 +36,8 @@ export default async function CranePage({ params }: { params: Promise<{ id: stri
     <>
       <PageHead back={{ href: "/cranes", label: "Back" }} eyebrow={`Crane · ${c.equipmentId}`}
         title={<span className="flex flex-wrap items-center gap-3">{`${c.make} ${c.model}`}<StageChip stage={stage} outcome={c.outcome} /></span>}
-        sub={`${c.equipmentId} · ${Number(c.capacityT)} T ${c.craneType}${bu ? "" : ` · ${d.cycle.name}`}`} />
+        sub={`${c.equipmentId} · ${Number(c.capacityT)} T ${c.craneType}${bu ? "" : ` · ${d.cycle.name}`}`}
+        actions={businessAction ? <a href="#your-action" className="btn-primary">Go to Your action</a> : undefined} />
 
       <p className={`-mt-3 mb-5 text-sm ${d.mine ? "font-medium text-brand" : "text-slate-600"}`}>
         {stage === "CLOSED" ? closedText(d) : d.sub}
@@ -57,6 +59,17 @@ export default async function CranePage({ params }: { params: Promise<{ id: stri
       </div>
     </>
   );
+}
+
+// Keep this in sync with ActionPanel so the shortcut never points to an empty panel.
+function hasBusinessTeamAction(a: Actor, d: Detail): boolean {
+  if (a.role !== "SALES") return false;
+  const c = d.crane;
+  const stage = c.stage as Stage;
+  if (stage === "IN_REVIEW") return !c.rg && c.active !== false;
+  if (stage === "CLOSING" && c.claimId) return true;
+  const claimOpen = c.approvalKind === "CLAIM" || !!c.claimId;
+  return CLAIMABLE.includes(stage) && !claimOpen && !c.lockedAt;
 }
 
 function Tracker({ d }: { d: Detail }) {
@@ -222,7 +235,7 @@ function ActionPanel({ a, d }: { a: Actor; d: Detail }) {
   const seller = c.saleMode === "SCRAP" ? "SCM" : "CRANE_SALES";
   if (stage === "FOR_SALE" && a.role === seller) {
     const open = d.quotes.filter((q) => q.status === "OPEN" && q.kind === c.saleMode);
-    forms.push(
+    const quoteForm = (
       <ActionForm key="quote" action={act.quoteAction} hidden={h} submit={`Add ${c.saleMode === "SCRAP" ? "scrap " : ""}quote`}>
         <div className="grid gap-3 sm:grid-cols-4">
           <label className="field sm:col-span-2"><span>Buyer</span><input name="buyer" required maxLength={120} /></label>
@@ -232,17 +245,53 @@ function ActionPanel({ a, d }: { a: Actor; d: Detail }) {
           <label className="field"><span>Quote date</span><input name="quoteDate" type="date" max={today} defaultValue={today} required /></label>
           <label className="field sm:col-span-2"><span>Quote document (optional)</span><input name="file" type="file" accept=".pdf,.png,.jpg,.jpeg" /></label>
         </div>
-      </ActionForm>);
-    if (open.length) forms.push(
+      </ActionForm>
+    );
+    const sendForm = open.length ? (
       <ActionForm key="send" action={act.sendApprovalAction} hidden={h} submit="Send for approval" confirm="Send this quote for approval? The system picks the approver from the price vs benchmark.">
         <label className="field"><span>Quote to send</span><select name="quoteId" required>{open.map((q) => <option key={q.id} value={q.id}>{q.buyer} – {quoteMoney(q)} ({fmtDate(q.quoteDate)})</option>)}</select></label>
         {open.length < d.settings.minQuotes && <label className="field"><span>Why fewer than {d.settings.minQuotes} quotes (waiver)</span><input name="waiver" required minLength={10} maxLength={300} /></label>}
-      </ActionForm>);
-    if (c.saleMode !== "SCRAP") forms.push(
-      <details key="scrap" className="text-sm"><summary className="cursor-pointer text-slate-600">No buyer? Move to scrap (goes to SCM)</summary>
-        <ActionForm className="mt-3" action={act.scrapAction} hidden={h} submit="Move to scrap" tone="danger" confirm="Move this crane to scrap? Open sale quotes are closed and SCM takes over.">
-          <label className="field"><span>Why scrap</span><input name="reason" required minLength={10} maxLength={300} /></label>
-        </ActionForm></details>);
+      </ActionForm>
+    ) : null;
+    const scrapForm = c.saleMode !== "SCRAP" ? (
+      <ActionForm action={act.scrapAction} hidden={h} submit="Move to scrap" tone="danger" confirm="Move this crane to scrap? Open sale quotes are closed and SCM takes over.">
+        <label className="field"><span>Why scrap</span><input name="reason" required minLength={10} maxLength={300} /></label>
+      </ActionForm>
+    ) : null;
+
+    if (a.role === "CRANE_SALES") {
+      forms.push(
+        <div key="crane-sales-actions" className="space-y-4">
+          <section className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+            <div className="mb-3">
+              <h3 className="text-sm font-semibold text-slate-900">Add quote</h3>
+              <p className="mt-1 text-xs text-slate-500">Enter the buyer and quoted value, then save the quote. You can send it for approval next.</p>
+            </div>
+            {quoteForm}
+          </section>
+          {sendForm && <section className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+            <div className="mb-3">
+              <h3 className="text-sm font-semibold text-slate-900">Send quote for approval</h3>
+              <p className="mt-1 text-xs text-slate-500">Choose an open quote to send. FIRM selects the approver from the price versus benchmark.</p>
+            </div>
+            {sendForm}
+          </section>}
+          {scrapForm && <section className="rounded-xl border border-red-200 bg-red-50 p-4">
+            <div className="mb-3">
+              <h3 className="text-sm font-semibold text-slate-900">No buyer? Move to scrap (goes to SCM)</h3>
+              <p className="mt-1 text-xs text-slate-500">Open sale quotes will be closed and SCM will take over.</p>
+            </div>
+            {scrapForm}
+          </section>}
+        </div>
+      );
+    } else {
+      forms.push(quoteForm);
+      if (sendForm) forms.push(sendForm);
+      if (scrapForm) forms.push(
+        <details key="scrap" className="text-sm"><summary className="cursor-pointer text-slate-600">No buyer? Move to scrap (goes to SCM)</summary><div className="mt-3">{scrapForm}</div></details>
+      );
+    }
   }
 
   // Closing – documents come from SAP
@@ -311,9 +360,11 @@ function ActionPanel({ a, d }: { a: Actor; d: Detail }) {
   const waiting = d.pending.filter((r) => r !== a.role).map((r) => (r === "BU" ? "BUs" : ROLE_LABEL[r]));
   return (
     forms.length ? (
-      <Card title="Your action">
-        <div className="space-y-6 divide-y divide-slate-100 [&>*:not(:first-child)]:pt-5">{forms}</div>
-      </Card>
+      <div id="your-action" className="scroll-mt-24">
+        <Card title="Your action">
+          <div className="space-y-6 divide-y divide-slate-100 [&>*:not(:first-child)]:pt-5">{forms}</div>
+        </Card>
+      </div>
     ) : null
   );
 }

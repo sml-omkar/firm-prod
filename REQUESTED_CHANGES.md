@@ -345,6 +345,91 @@ This file maps the change requests from this working session to the implementati
 - Updated the automatic routing reason, outcome label, closed-crane explanation and flow expectation. Added regression coverage for Old Fleet and young NRG cranes with both review orders.
 - `EXIT_OUTCOMES` remains `TRANSFERRED`, `SOLD` and `SCRAPPED`; this change does not make `NOT_IN_FIRM` a permanent exit from future cycles. No database migration is required.
 
+## 15. Improve Treasury NOC decision buttons
+
+**Request:** Make the Treasury **Issue NOC** and **Reject NOC** buttons clear, consistent, and usable in the UI.
+
+**Changed files:**
+
+- `src/components/ApprovalList.tsx`
+- `src/components/NocDecision.tsx`
+- `src/components/ConfirmDialog.tsx`
+- `src/app/(app)/page.tsx`
+- `REQUESTED_CHANGES.md`
+
+**Implementation:**
+
+- Treasury approval rows and the crane-detail form now use the explicit labels **Issue NOC** and **Reject NOC**.
+- Issue NOC uses a filled green primary button; Reject NOC uses a red outlined button. Treasury bulk actions use matching green/red treatments.
+- Added responsive desktop/mobile action layout, visible keyboard focus states, dialog semantics, and crane-specific accessible labels.
+- Added helper text and confirmation messaging explaining that **Reject NOC puts the crane on hold and requires a reason**.
+- The existing hypothecation, NOC-file, hold-reason, server validation, and workflow behavior remain unchanged.
+
+## 16. Make Crane Sales quote and scrap actions easy to find
+
+**Request:** On the Crane Sales crane page, make **Add quote** and **No buyer? Move to scrap (goes to SCM)** easier to find and improve the **Your action** UI.
+
+**Changed files:**
+
+- `src/app/(app)/cranes/[id]/page.tsx`
+- `REQUESTED_CHANGES.md`
+
+**Implementation:**
+
+- Added a dedicated **Add quote** section with a short explanation before the existing quote form.
+- Added a separate **Send quote for approval** section whenever an open quote is available, explaining the approval handoff.
+- Replaced the collapsed Crane Sales scrap `<details>` control with a visible red **No buyer? Move to scrap (goes to SCM)** section. It explains that open sale quotes close and SCM takes over.
+- Kept the existing quote, approval, scrap validation, server actions, and SCM UI behavior unchanged.
+
+## 17. Improve MD approval buttons
+
+**Request:** Make the MD screen's **Approve** and **Reject** buttons look good and easy to use.
+
+**Changed files:**
+
+- `src/components/ApprovalList.tsx`
+- `src/app/(app)/page.tsx`
+- `REQUESTED_CHANGES.md`
+
+**Implementation:**
+
+- Added an MD-only prominent-action mode to the shared price-approval list.
+- MD **Approve** is now a filled green button and **Reject** is a red outlined button, with larger targets and visible keyboard focus states.
+- Applied the same clear presentation to mobile row actions and bulk-selection actions, with crane-specific accessible labels.
+- Added a short MD review hint: check the quote and variance before deciding; rejection requires a reason.
+- Other approval roles and all approval/confirmation workflow logic remain unchanged.
+
+## 18. Add a Business Team shortcut to Your action
+
+**Request:** Make it easy for Business Team users to reach the **Your action** section when opening a crane.
+
+**Changed files:**
+
+- `src/app/(app)/cranes/[id]/page.tsx`
+- `REQUESTED_CHANGES.md`
+
+**Implementation:**
+
+- Added a Business Team-only **Go to Your action** button to the crane page header.
+- The button jumps to the anchored **Your action** panel for Business Team reviews, rental SO actions, and available claim-back actions.
+- The shortcut is shown only when one of those actions is available; other roles and workflow behavior are unchanged.
+
+## 19. Improve admin user management and Add a person
+
+**Request:** Make the admin side UI look good, especially the **Add a person** section.
+
+**Changed files:**
+
+- `src/app/(app)/admin/users/page.tsx`
+- `REQUESTED_CHANGES.md`
+
+**Implementation:**
+
+- Moved **Add a person** into a full-width card with separate **Personal details**, **Login and BU access**, and **Roles and access** sections.
+- Added useful placeholders, password/BU guidance, and larger role checkbox cards for easier form completion.
+- Reworked the user list into expandable cards with an avatar initial, email, active/inactive badge, role pills, and a people count.
+- Preserved all existing user save, password-reset, activation, role, and BU field names and server actions.
+
 ## Requests handled without production code changes
 
 ### Demo-data deletion instructions
@@ -369,3 +454,8 @@ Reviewed the architecture, workflow, security, tests, and production readiness. 
 - Checked that the Maintenance review grid receives all `IN_REVIEW` rows while its default filter remains Not reviewed.
 - Checked that inactive cranes are restricted to FP&A and Maintenance and activate after either Maintenance outcome.
 - Checked that Old Fleet and young NRG Marketable + Deployable cranes close as `NOT_IN_FIRM` in either review order, while `EXIT_OUTCOMES` remains unchanged.
+- Checked that Treasury Issue NOC / Reject NOC labels, responsive actions, focus states, and hold messaging are consistent across the approval list and crane detail.
+- Checked that Crane Sales quote, approval, and scrap actions are separate visible sections while the existing SCM path remains intact.
+- Checked that MD Approve/Reject actions use the prominent responsive button treatment without changing approval behavior.
+- Checked that the Business Team shortcut targets the Your action anchor only for available review, rental SO, or claim-back actions.
+- Checked that the admin Add a person form retains its existing field names and user actions while using the new structured layout.

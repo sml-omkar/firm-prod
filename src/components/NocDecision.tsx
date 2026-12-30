@@ -43,12 +43,13 @@ export function NocDecision({ action, hidden }: { action: Action; hidden: Record
       {local && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{local}</p>}
       {state?.error && <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>}
       {state?.ok && <p role="status" className="rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{state.ok}</p>}
-      <div className="flex flex-wrap gap-2">
-        <button type="button" onClick={() => start("approve")} className="btn-primary !bg-emerald-600 hover:!bg-emerald-700">Give NOC</button>
-        <button type="button" onClick={() => start("reject")} className="btn-danger-outline">Put on hold</button>
+      <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
+        <button type="button" onClick={() => start("approve")} aria-haspopup="dialog" className="btn-primary min-h-10 !bg-emerald-600 hover:!bg-emerald-700 focus-visible:ring-emerald-500">Issue NOC</button>
+        <button type="button" onClick={() => start("reject")} aria-haspopup="dialog" className="btn-danger-outline min-h-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2">Reject NOC</button>
       </div>
-      <ConfirmDialog open={mode === "approve"} title="Give NOC?" message={hypothecated === "yes" ? "The NOC document will be saved with this decision." : "The crane is marked as not hypothecated, so no NOC upload is required."} confirmLabel="Give NOC" tone="approve" onCancel={() => setMode(null)} />
-      <ConfirmDialog open={mode === "reject"} title="Put NOC on hold?" reasonName="comment" reasonLabel="What must be cleared (needed to put on hold)" confirmLabel="Put on hold" tone="danger" onCancel={() => setMode(null)} />
+      <p className="text-xs text-slate-500">Issue NOC approves the document. Reject NOC puts the crane on hold and requires a reason.</p>
+      <ConfirmDialog open={mode === "approve"} title="Issue NOC?" message={hypothecated === "yes" ? "The NOC document will be saved with this decision." : "The crane is marked as not hypothecated, so no NOC upload is required."} confirmLabel="Issue NOC" tone="approve" onCancel={() => setMode(null)} />
+      <ConfirmDialog open={mode === "reject"} title="Reject NOC – put on hold?" message="The crane will stay in Documents on hold until the reason is cleared." reasonName="comment" reasonLabel="What must be cleared before NOC can be issued?" confirmLabel="Reject NOC" tone="danger" onCancel={() => setMode(null)} />
     </form>
   );
 }

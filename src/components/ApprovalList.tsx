@@ -12,7 +12,7 @@ import { useBuName } from "./BuNames";
 import { fmtDate, inr, pct, signedPct } from "@/lib/format";
 
 const LABELS: Record<DecisionKind, { title: string; sub: string; yes: string; no: string; reason: string; excel: string }> = {
-  noc: { title: "NOC – loans and hypothecation", sub: "Answer hypothecation for each crane. A hypothecated issue needs a NOC file; a hold needs what must be cleared.", yes: "Issue NOC", no: "Hold NOC", reason: "What must be cleared?", excel: "noc" },
+  noc: { title: "NOC – loans and hypothecation", sub: "Issue NOC approves the document. Reject NOC puts the crane on hold and requires a reason; a hypothecated issue needs a NOC file.", yes: "Issue NOC", no: "Reject NOC", reason: "What must be cleared before NOC can be issued?", excel: "noc" },
   price: { title: "Prices to approve", sub: "Quotes sent by SCM. Sale benchmark is the higher of MPP and MRP; scrap benchmark is the Max scrap value.", yes: "Approve", no: "Reject", reason: "Why reject?", excel: "prices" },
   cso: { title: "BU awards to approve", sub: "Strategy proposes an award that isn't the best bid or is below the yield threshold.", yes: "Approve award", no: "Reject award", reason: "Why reject?", excel: "cso" },
   cbo: { title: "Claim-backs to decide", sub: "Business Team wants to rent these out instead of transfer or sale. Claims marked “Joint” compete with a BU bid and need both CBO and CSO.", yes: "Approve claim-back", no: "Reject", reason: "Why reject?", excel: "cbo" },
@@ -87,8 +87,9 @@ const HEAD: Record<DecisionKind, [string, boolean?][]> = {
   claim: [["Claim"], ["Rate / month", true], ["Competes with · reason"]],
 };
 
-export function ApprovalList({ kind, rows }: { kind: DecisionKind; rows: RegisterRow[] }) {
+export function ApprovalList({ kind, rows, emphasizeActions = false }: { kind: DecisionKind; rows: RegisterRow[]; emphasizeActions?: boolean }) {
   const L = LABELS[kind];
+  const strongActions = kind === "noc" || emphasizeActions;
   const [state, action] = useActionState<FormState, FormData>(decideAction, null);
   const formId = useId();
   const [sel, setSel] = useState<Set<number>>(new Set());
@@ -118,11 +119,25 @@ export function ApprovalList({ kind, rows }: { kind: DecisionKind; rows: Registe
   };
   const cancel = () => { setMode(null); setOnly(null); setLocal(null); };
   const word = (n: number) => `${n} crane${n === 1 ? "" : "s"}`;
+  const rowYesClass = strongActions
+    ? "btn-primary min-h-9 !bg-emerald-600 px-3 py-1.5 text-xs hover:!bg-emerald-700 focus-visible:ring-emerald-500"
+    : "rounded-md px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50";
+  const rowNoClass = strongActions
+    ? "btn-danger-outline min-h-9 px-3 py-1.5 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2"
+    : "rounded-md px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50";
+  const mobileYesClass = strongActions ? rowYesClass : "rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200";
+  const mobileNoClass = strongActions ? rowNoClass : "rounded-md bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 ring-1 ring-red-200";
+  const bulkYesClass = strongActions ? "bar-btn bar-btn-go focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70" : "bar-btn bar-btn-go";
+  const bulkNoClass = strongActions ? "bar-btn !bg-red-600 hover:!bg-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70" : "bar-btn";
 
   return (
     <section className="card overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-3 px-5 pb-3 pt-5">
-        <div><h2 className="text-[15px] font-semibold">{L.title}</h2><p className="mt-0.5 text-xs text-slate-500">{L.sub}</p></div>
+        <div>
+          <h2 className="text-[15px] font-semibold">{L.title}</h2>
+          <p className="mt-0.5 text-xs text-slate-500">{L.sub}</p>
+          {emphasizeActions && <p className="mt-2 max-w-2xl text-xs text-slate-500">Review the quote and variance before deciding. Rejection requires a reason.</p>}
+        </div>
         <Link href={`/bulk/${L.excel}`} className="btn-ghost">Use Excel</Link>
       </div>
       {(local || state?.error) && <p role="alert" className="mx-5 mb-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{local ?? state?.error}</p>}
@@ -130,24 +145,26 @@ export function ApprovalList({ kind, rows }: { kind: DecisionKind; rows: Registe
         <table className="tbl">
           <thead><tr>
             <th className="w-10"><input type="checkbox" className="chk" checked={all} onChange={() => setSel(all ? new Set() : new Set(rows.map((r) => r.id)))} aria-label="Select all" /></th>
-            <th>Crane</th>{HEAD[kind].map(([h, right]) => <th key={h} className={right ? "text-right" : ""}>{h}</th>)}<th className="text-right">Waiting</th><th className="w-48 text-right"></th>
+            <th>Crane</th>{HEAD[kind].map(([h, right]) => <th key={h} className={right ? "text-right" : ""}>{h}</th>)}<th className="text-right">Waiting</th><th className={strongActions ? "hidden w-56 text-right md:table-cell" : "w-48 text-right"}></th>
           </tr></thead>
           <tbody>{rows.map((r) => (
             <tr key={r.id} className={sel.has(r.id) ? "sel" : ""}>
               <td><input type="checkbox" className="chk" checked={sel.has(r.id)} onChange={() => toggle(r.id)} aria-label={`Select ${r.equipmentId}`} /></td>
               <td className="min-w-[170px]"><Link href={`/cranes/${r.id}`} className="font-mono text-[13.5px] font-semibold tracking-tight text-slate-900 hover:text-brand">{r.equipmentId}</Link>
                 <div className="text-xs text-slate-500">{r.x.make} {r.x.model} · {r.x.capacityT} T · {r.yom}</div>
-                <div className="mt-2 flex gap-2 md:hidden">
-                  <button type="button" onClick={() => start("approve", r.id)} className="rounded-md bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 ring-1 ring-emerald-200">{L.yes}</button>
-                  <button type="button" onClick={() => start("reject", r.id)} className="rounded-md bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 ring-1 ring-red-200">{L.no}</button>
+                <div className="mt-2 flex flex-wrap gap-2 md:hidden">
+                  <button type="button" onClick={() => start("approve", r.id)} aria-haspopup="dialog" aria-label={`${L.yes} for ${r.equipmentId}`} className={mobileYesClass}>{L.yes}</button>
+                  <button type="button" onClick={() => start("reject", r.id)} aria-haspopup="dialog" aria-label={`${L.no} for ${r.equipmentId}`} className={mobileNoClass}>{L.no}</button>
                 </div></td>
               <Facts kind={kind} r={r} formId={formId} nocHyp={nocHyp}
                 onNocHyp={(id, value) => { setNocHyp((p) => ({ ...p, [id]: value })); setNocFiles((p) => ({ ...p, [id]: null })); setLocal(null); }}
                 onNocFile={(id, file) => { setNocFiles((p) => ({ ...p, [id]: file })); setLocal(null); }} />
               <td className={`num text-right text-xs ${r.daysInStage > 3 ? "font-semibold text-red-600" : "text-slate-500"}`}>{r.daysInStage} d</td>
-              <td className="whitespace-nowrap text-right">
-                <button type="button" onClick={() => start("approve", r.id)} className="rounded-md px-2.5 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-50">{L.yes}</button>
-                <button type="button" onClick={() => start("reject", r.id)} className="rounded-md px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-50">{L.no}</button>
+              <td className={strongActions ? "hidden whitespace-nowrap text-right md:table-cell" : "whitespace-nowrap text-right"}>
+                <div className={strongActions ? "flex justify-end gap-2" : undefined}>
+                  <button type="button" onClick={() => start("approve", r.id)} aria-haspopup="dialog" aria-label={`${L.yes} for ${r.equipmentId}`} className={rowYesClass}>{L.yes}</button>
+                  <button type="button" onClick={() => start("reject", r.id)} aria-haspopup="dialog" aria-label={`${L.no} for ${r.equipmentId}`} className={rowNoClass}>{L.no}</button>
+                </div>
               </td>
             </tr>))}</tbody>
         </table>
@@ -156,8 +173,8 @@ export function ApprovalList({ kind, rows }: { kind: DecisionKind; rows: Registe
       {/* bulk bar */}
       {!mode && (
         <SelectionBar count={sel.size} onClear={() => setSel(new Set())}>
-          <button type="button" onClick={() => start("approve")} className="bar-btn bar-btn-go">{L.yes} ({sel.size})</button>
-          <button type="button" onClick={() => start("reject")} className="bar-btn">{L.no} ({sel.size})</button>
+          <button type="button" onClick={() => start("approve")} aria-haspopup="dialog" className={bulkYesClass}>{L.yes} ({sel.size})</button>
+          <button type="button" onClick={() => start("reject")} aria-haspopup="dialog" className={bulkNoClass}>{L.no} ({sel.size})</button>
         </SelectionBar>
       )}
 
@@ -169,7 +186,7 @@ export function ApprovalList({ kind, rows }: { kind: DecisionKind; rows: Registe
         <ConfirmDialog open={!!mode && ids.length > 0} onCancel={cancel}
           title={`${mode === "approve" ? L.yes : L.no} – ${word(ids.length)}`}
           items={rows.filter((r) => ids.includes(r.id)).map((r) => r.equipmentId)}
-          message={mode === "approve" && kind === "price" ? `Total ${inr(rows.filter((r) => ids.includes(r.id)).reduce((s, r) => s + (r.x.quote?.value ?? 0), 0))}. The asset is then retired in SAP.` : undefined}
+          message={mode === "reject" && kind === "noc" ? "Rejecting NOC puts the selected crane(s) on hold until the reason is cleared." : mode === "approve" && kind === "price" ? `Total ${inr(rows.filter((r) => ids.includes(r.id)).reduce((s, r) => s + (r.x.quote?.value ?? 0), 0))}. The asset is then retired in SAP.` : undefined}
           reasonName={mode === "reject" ? "reason" : undefined} reasonLabel={L.reason}
           confirmLabel={`${mode === "approve" ? L.yes : L.no} ${word(ids.length)}`} tone={mode === "approve" ? "approve" : "danger"} />
       </form>

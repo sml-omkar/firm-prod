@@ -21,7 +21,7 @@ const HINT: Partial<Record<Role, string>> = {
   BU: "Cranes offered to your BU. Bid or decline before the window closes.",
   MARKETING: "Add catalogue photos and spec sheets for cranes going to sale or a BU offer.",
   INSURANCE: "Upload the RC for each crane going to sale or a BU offer.",
-  TREASURY: "Give NOC once loans / hypothecation are clear, or put on hold with the reason.",
+  TREASURY: "Issue NOC once loans / hypothecation are clear, or reject NOC to put the crane on hold with a reason.",
   CRANE_SALES: "Sell cranes: collect buyer quotes, send the best one for approval and retire the asset in SAP. Move to scrap if there is no buyer.",
   SCM: "Scrap only: collect scrap quotes, send the best one for approval and retire the asset in SAP.",
   SCM_HEAD: "Approve sale and scrap prices at or above the benchmark.",
@@ -77,7 +77,7 @@ export default async function Home() {
     table("quotes", "Scrap – get quotes", "Cranes moved to scrap by Crane Sales. Add scrap quotes and send the best one for approval.", pick((x) => x.stage === "FOR_SALE"), ["crane", "loc", "mode", "quotes", "stage", "days"]);
     { const m = pick((x) => x.stage === "CLOSING"); if (m.length) sections.push({ id: "so", title: "Scraps to retire in SAP", rows: m, node: <SapList key="so" kind="retire" rows={m} /> }); }
   }
-  if (["SCM_HEAD", "CEO", "MD"].includes(r)) { const m = pick((x) => x.stage === "AWAITING_APPROVAL" && x.x.approvalKind === "SALE"); if (m.length) sections.push({ id: "prices", title: "Prices to approve", rows: m, node: <ApprovalList key="p" kind="price" rows={m} /> }); }
+  if (["SCM_HEAD", "CEO", "MD"].includes(r)) { const m = pick((x) => x.stage === "AWAITING_APPROVAL" && x.x.approvalKind === "SALE"); if (m.length) sections.push({ id: "prices", title: "Prices to approve", rows: m, node: <ApprovalList key="p" kind="price" rows={m} emphasizeActions={r === "MD"} /> }); }
   if (r === "CSO") { const m = pick((x) => x.stage === "AWAITING_APPROVAL" && x.x.approvalKind === "AWARD"); if (m.length) sections.push({ id: "awards", title: "BU awards", rows: m, node: <ApprovalList key="cso" kind="cso" rows={m} /> }); }
   if (r === "CSO") { const m = pick((x) => x.stage === "AWAITING_APPROVAL" && x.x.approvalKind === "CLAIM" && (x.x.approverRole ?? "").split(",").includes("CSO")); if (m.length) sections.push({ id: "cso-claims", title: "Claim-backs", rows: m, node: <ApprovalList kind="claim" rows={m} /> }); }
   if (r === "CBO") { const m = pick((x) => x.stage === "AWAITING_APPROVAL" && x.x.approvalKind === "CLAIM" && (x.x.approverRole ?? "").split(",").includes("CBO")); if (m.length) sections.push({ id: "claims", title: "Claim-backs", rows: m, node: <ApprovalList key="cbo" kind="cbo" rows={m} /> }); }

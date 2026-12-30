@@ -40,6 +40,6 @@ export function ConfirmDialog({ open, title, items, message, reasonName, reasonL
 
 function ConfirmButton({ label, tone }: { label: string; tone: ConfirmTone }) {
   const { pending } = useFormStatus();
-  const cls = tone === "danger" ? "btn-danger" : tone === "approve" ? "btn-primary !bg-emerald-600 hover:!bg-emerald-700" : "btn-primary";
+  const cls = tone === "danger" ? "btn-danger focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2" : tone === "approve" ? "btn-primary !bg-emerald-600 hover:!bg-emerald-700" : "btn-primary";
   return <button type="submit" disabled={pending} className={cls}>{pending ? "Saving…" : label}</button>;
 }
