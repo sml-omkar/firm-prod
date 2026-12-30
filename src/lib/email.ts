@@ -85,7 +85,7 @@ async function entraAccessToken(cfg: SmtpConfig): Promise<string> {
   return data.access_token;
 }
 
-export async function sendMail(opts: { to: string; subject: string; text: string }): Promise<void> {
+export async function sendMail(opts: { to: string; subject: string; text: string; html?: string }): Promise<void> {
   const cfg = smtpConfig();
   if (!cfg) throw new Error("SMTP is not configured. Set SMTP_USER and SMTP_PASS (or AZURE_TENANT_ID, AZURE_CLIENT_ID, AZURE_CLIENT_SECRET for OAuth2) in .env.");
   const auth = cfg.mode === "oauth2"
@@ -101,7 +101,7 @@ export async function sendMail(opts: { to: string; subject: string; text: string
     greetingTimeout: 10000,
     socketTimeout: 15000,
   });
-  await transport.sendMail({ from: cfg.from, to: opts.to, subject: opts.subject, text: opts.text });
+  await transport.sendMail({ from: cfg.from, to: opts.to, subject: opts.subject, text: opts.text, ...(opts.html ? { html: opts.html } : {}) });
 }
 
 /** Sent when an administrator adds a person with a temporary password. */

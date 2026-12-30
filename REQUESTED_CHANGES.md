@@ -477,6 +477,29 @@ This file maps the change requests from this working session to the implementati
 - Added an optional Entra OAuth2 / XOAUTH2 mode for tenants where Basic SMTP AUTH is disabled: setting all three `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET` selects OAuth2 automatically (no `SMTP_AUTH` switch needed; an app-password setup works with only `SMTP_USER` and `SMTP_PASS`). A `client_credentials` token is requested for `https://outlook.office365.com/.default` and passed to nodemailer as `OAuth2`. Setup steps for `SMTP.SendAsApp` and the Exchange service principal / mailbox permission are in `.env.example`.
 - Added a **Send test email** button in Administrator → *Settings* that sends a test message to the signed-in administrator's mailbox and surfaces the exact SMTP error (or confirmation) so credentials can be verified before adding people.
 
+## 22. Role-based “My actions” email triggers, one-click approval buttons, and template PDF
+
+**Request:** Trigger an email for each role when a crane drops into that person's **My actions** bin, saying exactly what action they need to take on that crane. If one user holds multiple roles, send every applicable role template to that person. For CBO / CSO / MD and the other approval roles, put Approve / Reject buttons behind hyperlinks in the email: Approve or Reject redirects to a green / red confirmation screen showing what was done on that crane, and when the flow requires a comment the link opens a comment box first. Deliver a PDF listing all configured email trigger templates and log this as the next change in `REQUESTED_CHANGES.md`.
+
+**Changed files:**
+
+- `src/db/schema.ts`, `drizzle/0009_action_email_alerts.sql`, `drizzle/0010_approval_email_links.sql`, `drizzle/meta/_journal.json`, `drizzle/meta/0009_snapshot.json`, `drizzle/meta/0010_snapshot.json`
+- `src/lib/alert-templates.ts`, `src/lib/alerts.ts`, `src/lib/approval-links.ts`, `src/lib/email.ts`, `src/lib/workflow.ts`
+- `src/app/approval/[token]/page.tsx`, `src/app/approval/actions.ts`
+- `vitest.config.mts`, `tests/alerts.test.ts`
+- `scripts/alert-templates-pdf.py`, `EMAIL_TRIGGER_TEMPLATES.pdf`
+- `REQUESTED_CHANGES.md`
+
+**Implementation:**
+
+- Added `ALERT_TEMPLATES` in `src/lib/alert-templates.ts`: **20 templates**, one per role + actionable handoff, mirroring `pendingWith()` in `src/lib/access.ts` across `IN_REVIEW`, `OFFERED`, `DOCUMENTS`, `FOR_SALE`, `AWAITING_APPROVAL` and `CLOSING`. Each template carries the exact trigger, subject, action-to-take wording, where to act, and need-to-know facts allowed for that role.
+- Added `notifyActions(craneId)` in `src/lib/alerts.ts`, called from every state-changing action in `src/lib/workflow.ts`. It resolves the roles waiting on the crane, finds active users assigned to each role (for International BU, only users of the invited BU), filters them through `canViewCrane()`, and sends a plain-text + HTML email per (recipient, role, template). A multi-role user therefore receives one email for every role whose bin the crane entered, with an “Act as” reminder; all links point to `/cranes/<id>`.
+- Sensitive facts are gated by the same need-to-know rules as the app: BUs never receive MPP, WDV, quotes, prices or other BUs' bids; inactive cranes only go to FP&A and Maintenance; claim, quote and status text only to roles allowed to see them.
+- Added the `email_alerts` ledger (migration `0009`) keyed by `(crane_id, role, user_id, action_key)` where `action_key` is template + stage entry, so unrelated actions or retries never re-spam the same person while a fresh handoff into a stage sends a new alert. SMTP failures are caught, the ledger claim is released, and an actionable line is written to the crane timeline without failing the workflow action.
+- Added `approval_tokens` (migration `0010`) and `src/lib/approval-links.ts`. The six approval templates (SCM Head / CEO / MD price approvals, CSO award approval, CBO / CSO claim approvals) include **Approve** and **Reject (comment required)** buttons with 72-hour single-use signed links; only SHA-256 hashes are stored.
+- Added `/approval/[token]`: Approve records through the normal `workflow.ts` role/stage/business-rule checks and shows a **green “You have approved”** screen; Reject opens a **comment box** because the workflow requires a reason, then shows a **red “You have rejected”** screen. Both show the crane details permitted for that role. Used, expired, stale or tampered links are refused; `submitApprovalDecision` in `src/app/approval/actions.ts` handles the comment form.
+- Generated `EMAIL_TRIGGER_TEMPLATES.pdf` from the live `ALERT_TEMPLATES` catalogue using `scripts/alert-templates-pdf.py`; it lists all 20 templates with trigger, subject, exact action wording, where to act, allowed facts, approval-link flag, and multi-role / approval examples.
+
 ## Requests handled without production code changes
 
 ### Demo-data deletion instructions
@@ -490,7 +513,7 @@ Reviewed the architecture, workflow, security, tests, and production readiness. 
 ## Verification performed
 
 - `npm run typecheck` — passed.
-- `npm test` — **83/83 tests passed across 12 test files**, including the new active/inactive, Marketable + Deployable routing, NOC, Sales forecast, Excel, welcome-email, password-reset, Entra app-password and Entra OAuth2 tests.
+- `npm test` — **95/95 tests passed across 13 test files**, including the new active/inactive, Marketable + Deployable routing, NOC, Sales forecast, Excel, welcome-email, password-reset, Entra app-password, Entra OAuth2, role-based action alerts, dedupe, need-to-know, one-click approval links and green / red result screen tests.
 - `npm run build` — production build passed.
 - `git diff --check` — passed.
 - Checked that no root-layout revalidation calls remain.
@@ -509,3 +532,5 @@ Reviewed the architecture, workflow, security, tests, and production readiness. 
 - Checked that new people receive an email with the temporary password and single-use 48-hour reset link, that the reset link cannot be reused and invalidates the temporary password, and that SMTP failure still creates the person with a clear admin warning.
 - Checked that multi-role users can act as each assigned role and that demo admin and real invited users share the same database and workflow data.
 - Checked Microsoft 365 / Entra app-password SMTP defaults (no extra auth-mode variable needed), actionable Microsoft 365 auth error hints, and automatic Entra OAuth2 / XOAUTH2 detection, token request and transport path.
+- Checked that every role handoff has a matching action email template, that a multi-role user receives one email per matching role template, that dedupe prevents spam on unrelated actions, and that no price / MPP / other-BU / inactive-crane facts leak into emails.
+- Checked that approval emails carry single-use Approve / Reject links, that Approve completes in one click to a green screen, that Reject opens a comment box and records the rejection with comment to a red screen, and that used / stale / expired tokens are refused.

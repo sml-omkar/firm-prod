@@ -64,6 +64,20 @@
       "when": 1798622680690,
       "tag": "0008_user_password_reset",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798629029623,
+      "tag": "0009_action_email_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798629232448,
+      "tag": "0010_approval_email_links",
+      "breakpoints": true
     }
   ]
 }

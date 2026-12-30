@@ -24,6 +24,7 @@ import { mailErrorHint, sendWelcomeEmail, smtpConfig } from "./email";
 import { hashResetToken, isResetToken, newResetToken, resetExpiry } from "./reset-token";
 import { parseWorkbook, type ParsedRow } from "./importer";
 import { offeredTo } from "./access";
+import { notifyActions } from "./alerts";
 import * as sap from "./sap";
 
 type Crane = typeof schema.cranes.$inferSelect;
@@ -210,6 +211,7 @@ export async function commitImport(a: Actor, token: string) {
         stage: "IN_REVIEW", outcome: null,
       }).returning();
       await log(c, a, "Added to cycle", `${d.active ? "" : "Inactive · "}${d.rg ? "RG" : "NRG"}${d.oldFleet ? " · Old Fleet" : ""} · age ${d.age}`);
+      await notifyActions(c.id);
       inReview++;
     } catch {
       // unique (cycle, equipment) – skip silently, it was added meanwhile
@@ -269,6 +271,7 @@ export async function changeRoute(a: Actor, craneId: number, route: Route, reaso
   if (route !== "SALE") await db.update(quotes).set({ status: "CLOSED" }).where(and(eq(quotes.craneId, c.id), eq(quotes.status, "OPEN")));
   await log(c, a, "Route changed by FP&A", `${ROUTE_TEXT[(c.route ?? "BU") as Route]} → ${ROUTE_TEXT[route]} · ${r}`);
   if (route !== "KEEP") await afterDocs(c.id, a);
+  await notifyActions(c.id);
 }
 
 export async function salesReview(a: Actor, craneId: number, input: { marketable: boolean; months?: unknown; expectedYieldPct?: unknown; expectedUtilPct?: unknown; note?: unknown }) {
@@ -294,6 +297,7 @@ export async function salesReview(a: Actor, craneId: number, input: { marketable
     : "Not marketable";
   await log(c, a, changing ? "Sales review changed" : "Sales review", detail + (note ? ` · ${note}` : ""));
   await afterReview(c, a);
+  await notifyActions(craneId);
 }
 
 export async function salesBulkNotMarketable(a: Actor, ids: number[]) {
@@ -343,6 +347,7 @@ export async function maintReview(a: Actor, craneId: number, input: {
     `${input.deployable ? "Deployable" : "Non-Deployable – " + reason} · ${hours} h${km !== null ? ` · ${km} km` : ""} · ${location}`
       + (activating ? " · Activated after Maintenance review" : "") + (changing ? ` · ${cleanText(input.changeNote)}` : ""));
   await afterReview(c, a);
+  await notifyActions(craneId);
 }
 
 /** Maintenance can attach load charts ahead of the review (e.g. bulk upload by file name). Kept for future cycles. */
@@ -370,6 +375,7 @@ export async function offerToBus(a: Actor, craneId: number, bus: string[], windo
   await move(c, { offerBus: all.join(","), offerEnds: ends });
   const added = all.filter((b) => !already.includes(b));
   await log(c, a, already.length ? "BUs added to offer" : "Offered to BUs", `${added.map(buName).join(", ")} · replies by ${fmtDate(ends)}`);
+  await notifyActions(craneId);
 }
 
 export async function declineOffer(a: Actor, craneId: number, reason: unknown) {
@@ -382,6 +388,7 @@ export async function declineOffer(a: Actor, craneId: number, reason: unknown) {
   await db.update(bids).set({ status: "CLOSED" }).where(and(eq(bids.craneId, c.id), eq(bids.status, "ACTIVE")));
   await log(c, a, "Not offered / declined by Strategy", `${r} → Sale route`);
   await afterDocs(craneId, a);
+  await notifyActions(craneId);
 }
 
 export async function submitBid(a: Actor, craneId: number, input: {
@@ -429,6 +436,7 @@ export async function submitBid(a: Actor, craneId: number, input: {
     await log(c, SYSTEM(a), "No BU interested", "All invited BUs declined → Sale route");
     await afterDocs(craneId, a);
   }
+  await notifyActions(craneId);
 }
 
 export async function awardBid(a: Actor, craneId: number, bidId: number, reason: unknown) {
@@ -453,13 +461,18 @@ export async function awardBid(a: Actor, craneId: number, bidId: number, reason:
     await db.update(bids).set({ status: "AWARDED" }).where(eq(bids.id, bid.id));
     await log(c, a, "Awarded", `${buName(bid.bu)} · ${r} (best bid, above yield threshold – no CSO step)`);
   }
+  await notifyActions(craneId);
 }
 
 export async function csoDecide(a: Actor, craneId: number, approve: boolean, comment?: unknown) {
   needRole(a, "CSO");
   const c = await loadCrane(craneId);
   needStage(c, "AWAITING_APPROVAL");
-  if (c.approvalKind === "CLAIM") return decideClaim(a, c, approve, comment);
+  if (c.approvalKind === "CLAIM") {
+    await decideClaim(a, c, approve, comment);
+    await notifyActions(craneId);
+    return;
+  }
   if (c.approvalKind !== "AWARD" || !c.awardBidId) throw new RuleError("No BU award is waiting for CSO.");
   const db = await getDb();
   const [bid] = await db.select().from(bids).where(eq(bids.id, c.awardBidId));
@@ -474,6 +487,7 @@ export async function csoDecide(a: Actor, craneId: number, approve: boolean, com
     await db.update(bids).set({ status: "REJECTED_BY_CSO" }).where(eq(bids.id, c.awardBidId));
     await log(c, a, "CSO rejected award", `${buName(bid?.bu)} · ${r}. The BU can send a revised bid.`);
   }
+  await notifyActions(craneId);
 }
 
 export async function recordTransfer(a: Actor, craneId: number, transferNo: unknown) {
@@ -490,6 +504,7 @@ export async function recordTransfer(a: Actor, craneId: number, transferNo: unkn
   await move(c, { transferNo: no, outcome: "TRANSFERRED", lockedAt: new Date() }, { stage: "CLOSED" });
   await db.update(bids).set({ status: "CLOSED" }).where(and(eq(bids.craneId, c.id), eq(bids.status, "ACTIVE")));
   await log(c, a, "Transferred to BU", no);
+  await notifyActions(craneId);
 }
 
 // ---------- documents ----------
@@ -514,6 +529,7 @@ export async function addCatalogue(a: Actor, craneId: number, fl: { name: string
   for (const f of real) await saveFile(c.id, "CATALOGUE", f, a);
   await log(c, a, "Catalogue added", real.map((f) => f.name).join(", "));
   await afterDocs(craneId, a);
+  await notifyActions(craneId);
 }
 
 export async function addRc(a: Actor, craneId: number, f: { name: string; bytes: Buffer }) {
@@ -524,6 +540,7 @@ export async function addRc(a: Actor, craneId: number, f: { name: string; bytes:
   await saveFile(c.id, "RC", f, a);
   await log(c, a, "RC uploaded", f.name);
   await afterDocs(craneId, a);
+  await notifyActions(craneId);
 }
 
 export interface NocDecisionInput {
@@ -569,6 +586,7 @@ export async function nocDecide(a: Actor, craneId: number, approve: boolean, com
     await move(c, { nocStatus: "REJECTED", nocComment: r });
     await log(c, a, "NOC on hold", `${r}${hypDetail ? ` · ${hypDetail}` : ""}. Treasury approves once cleared; FP&A sees it in Exceptions.`);
   }
+  await notifyActions(craneId);
 }
 
 export async function nocBulkApprove(a: Actor, ids: number[], inputs: Record<number, NocDecisionInput> = {}) {
@@ -631,6 +649,7 @@ export async function moveToScrap(a: Actor, craneId: number, reason: unknown) {
   await move(c, { saleMode: "SCRAP", scrapReason: r });
   await db.update(quotes).set({ status: "CLOSED" }).where(and(eq(quotes.craneId, c.id), eq(quotes.status, "OPEN")));
   await log(c, a, "Moved to scrap", `${r} → SCM`);
+  await notifyActions(craneId);
 }
 
 export async function sendForApproval(a: Actor, craneId: number, quoteId: number, waiver?: unknown) {
@@ -651,6 +670,7 @@ export async function sendForApproval(a: Actor, craneId: number, quoteId: number
   await move(c, { approvalQuoteId: q.id, approverRole: approver, approvalKind: "SALE" }, { stage: "AWAITING_APPROVAL" });
   await db.update(quotes).set({ status: "SENT", waiver: w || null }).where(eq(quotes.id, q.id));
   await log(c, a, "Sent for approval", `${q.buyer} · ${quoteMoney(q)} · ${signedPct(v)} vs ${c.saleMode === "SCRAP" ? "Max scrap value" : "higher of MPP and MRP"} ${inr(benchmark)} → ${approver === "SCM_HEAD" ? "SCM Head" : approver}`);
+  await notifyActions(craneId);
 }
 
 export async function priceDecide(a: Actor, craneId: number, approve: boolean, comment?: unknown) {
@@ -671,6 +691,7 @@ export async function priceDecide(a: Actor, craneId: number, approve: boolean, c
     await db.update(quotes).set({ status: "REJECTED", rejectReason: r, rejectedBy: a.role }).where(eq(quotes.id, q.id));
     await log(c, a, "Price rejected", `${q.buyer} · ${quoteMoney(q)} · ${r}`);
   }
+  await notifyActions(craneId);
 }
 
 /** Records the SAP asset retirement document for an approved sale / scrap and closes the crane. */
@@ -685,6 +706,7 @@ export async function recordRetirement(a: Actor, craneId: number, docNo: unknown
   if ((await db.select({ id: cranes.id }).from(cranes).where(eq(cranes.retirementNo, no))).length) throw new RuleError(`${no} is already used on another crane.`);
   await move(c, { retirementNo: no, outcome: c.saleMode === "SCRAP" ? "SCRAPPED" : "SOLD", lockedAt: new Date() }, { stage: "CLOSED" });
   await log(c, a, c.saleMode === "SCRAP" ? "Scrapped – asset retired in SAP" : "Sold – asset retired in SAP", no);
+  await notifyActions(craneId);
 }
 
 async function uniqueSo(v: unknown): Promise<string> {
@@ -726,6 +748,7 @@ export async function claimBack(a: Actor, craneId: number, input: { customer: un
   }).returning();
   await move(c, { approverRole: needsCso ? "CBO,CSO" : "CBO", approvalKind: "CLAIM" }, { stage: "AWAITING_APPROVAL" });
   await log(c, a, "Claim-back requested", `${customer} · ${inr(rate)}/month · ${months} months` + (conflict ? ` · Competes with: ${conflict}` : "") + (needsCso ? " · Needs CBO and CSO (BU bid involved)" : ""));
+  await notifyActions(craneId);
   return cl;
 }
 
@@ -764,6 +787,7 @@ export async function intlClaimBack(a: Actor, craneId: number, input: { bu?: unk
   }).returning();
   await move(c, { approverRole: "CSO", approvalKind: "CLAIM" }, { stage: "AWAITING_APPROVAL" });
   await log(c, a, "International claim-back requested", `${buName(bu)} · ${currency} ${rate.toLocaleString("en-IN")}/month (${inr(rateInr)}) · ${months} months · ${customer}` + (conflict ? ` · Competes with: ${conflict}` : ""));
+  await notifyActions(craneId);
   return cl;
 }
 
@@ -820,6 +844,7 @@ export async function cboDecide(a: Actor, craneId: number, approve: boolean, com
   needStage(c, "AWAITING_APPROVAL");
   if (c.approvalKind !== "CLAIM") throw new RuleError("No claim-back is waiting for CBO.");
   await decideClaim(a, c, approve, comment);
+  await notifyActions(craneId);
 }
 
 export async function recordRentalSo(a: Actor, craneId: number, input: { soNo: unknown; start: unknown; end: unknown }) {
@@ -833,6 +858,7 @@ export async function recordRentalSo(a: Actor, craneId: number, input: { soNo: u
   const no = await uniqueSo(input.soNo);
   await move(c, { rentalSoNo: no, rentalStart: start, rentalEnd: end, outcome: "RENTED", lockedAt: new Date() }, { stage: "CLOSED" });
   await log(c, a, "Rented – SO recorded", `${no} · ${fmtDate(start)} to ${fmtDate(end)}`);
+  await notifyActions(craneId);
 }
 
 // ---------- FP&A data fixes ----------

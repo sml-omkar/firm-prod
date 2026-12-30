@@ -21,6 +21,31 @@ export const userRoles = pgTable("user_roles", {
   role: text("role").notNull(),
 }, (t) => [primaryKey({ columns: [t.userId, t.role] })]);
 
+/** One sent action email per crane / role / recipient / pending-action state (dedupe). */
+export const emailAlerts = pgTable("email_alerts", {
+  id: serial("id").primaryKey(),
+  craneId: integer("crane_id").notNull().references(() => cranes.id, { onDelete: "cascade" }),
+  role: text("role").notNull(),
+  buCode: text("bu_code"),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  actionKey: text("action_key").notNull(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("email_alerts_uq").on(t.craneId, t.role, t.userId, t.actionKey)]);
+
+/** Single-use, expiring approve / reject links sent inside approval emails. Only SHA-256 hashes are stored. */
+export const approvalTokens = pgTable("approval_tokens", {
+  id: serial("id").primaryKey(),
+  tokenHash: text("token_hash").notNull(),
+  craneId: integer("crane_id").notNull().references(() => cranes.id, { onDelete: "cascade" }),
+  userId: integer("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  role: text("role").notNull(),
+  actionKey: text("action_key").notNull(),
+  decision: text("decision").notNull(), // APPROVE | REJECT
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("approval_tokens_hash_uq").on(t.tokenHash)]);
+
 export const settings = pgTable("settings", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),

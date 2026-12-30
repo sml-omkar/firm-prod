@@ -34,10 +34,14 @@ SMTP is configured in `.env` for Microsoft 365 / Entra (see `.env.example`): `SM
 
 If your tenant disables Basic SMTP AUTH, use Entra OAuth2 instead: set `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET` for an Entra app with the `SMTP.SendAsApp` application permission, service principal registration in Exchange, and mailbox permission (steps in `.env.example`); OAuth2 is selected automatically when all three are present. If SMTP is not configured or sending fails, the person is still created and the administrator is told to share the temporary password securely.
 
+## Role-based “My actions” alerts and approval buttons
+
+When a crane lands in a role's **My actions** bin, FIRM emails the exact action needed on that crane to every active user holding that role (a multi-role user gets one email per matching role template). All 20 configured templates are listed in `EMAIL_TRIGGER_TEMPLATES.pdf` (regenerate with `python3 scripts/alert-templates-pdf.py`). Approval emails (SCM Head, CEO, MD, CSO award, CBO / CSO claim) carry **Approve** and **Reject** buttons with 72-hour single-use links: Approve shows a green confirmation; Reject asks for the mandatory comment before showing a red confirmation. Need-to-know rules apply to both recipients and email contents, and sent alerts are deduplicated so unrelated actions do not spam.
+
 ## Check it works
 
 ```bash
-npm test          # 75 automated tests: whole flow, access control, active/inactive cranes, NOC and Sales forecast rules, and the bugs found in the old FIRM
+npm test          # 95 automated tests: whole flow, access control, active/inactive cranes, NOC and Sales forecast rules, welcome email / reset, action alerts and email approvals
 npm run build     # production build
 ```
 

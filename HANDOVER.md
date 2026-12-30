@@ -19,12 +19,14 @@ Next.js 15 (App Router, server components + server actions) · React 19 · TypeS
 | `src/lib/files.ts` | Upload checks (extension **and** file signature, 20 MB), storage outside the web root. |
 | `src/lib/auth.ts` | Sign-in, 12-hour httpOnly session, user and roles re-read on every request. |
 | `src/lib/email.ts`, `src/lib/reset-token.ts` | Microsoft 365 / Entra SMTP mail (from `.env`: `SMTP_HOST=smtp.office365.com`, `SMTP_PORT=587`, `SMTP_USER`, `SMTP_PASS` app password; all three `AZURE_*` values switch automatically to OAuth2 / XOAUTH2), test email, welcome email with temporary password and reset link, single-use SHA-256 token helpers (48 h). |
+| `src/lib/alert-templates.ts`, `src/lib/alerts.ts` | 20 role-based “crane in your My actions bin” email templates, need-to-know body rendering, recipient resolution from `pendingWith()`, and `email_alerts` dedupe; `notifyActions()` is called from `workflow.ts` after crane changes. |
+| `src/lib/approval-links.ts`, `src/app/approval/` | Single-use 72-hour Approve / Reject links in approval emails (only SHA-256 hashes stored), comment capture for rejections, and green / red result screens. |
 | `src/app/reset-password/` | Public *Set your password* page and form; on success redirects to `/login`. |
 | `src/db/schema.ts` | Tables. Migrations in `drizzle/` (`npx drizzle-kit generate` after schema changes). |
 | `src/app/actions.ts` | Thin server actions: read form → call workflow → show result. |
 | `src/app/(app)/…` | Pages: My actions (inbox + leadership summary), Cranes, Crane page, Cycles, Cycle page (upload, finalise, close), Admin users / settings. |
 | `src/app/api/` | File download (access-checked, always as attachment), Excel template, Excel export. |
-| `tests/*.test.ts` | 75 tests (plus QA_REPORT.md for the browser QA) on an in-memory database: full flow + access control + active/inactive cranes + Marketable + Deployable routing + NOC and Sales forecast rules + old bugs. |
+| `tests/*.test.ts` | 95 tests (plus QA_REPORT.md for the browser QA) on an in-memory database: full flow + access control + active/inactive cranes + Marketable + Deployable routing + NOC and Sales forecast rules + welcome email and reset + role-based action alerts and approval links + old bugs. |
 
 ## The flow as built
 
@@ -86,10 +88,16 @@ Other SAP points worth adding later: pull the fleet master (YOM, SAP status, cur
 
 When an Administrator adds a person in *Users → Add a person*, `workflow.saveUser()` hashes the temporary password, stores a single-use `reset_token_hash` and `reset_expires_at` (48 hours) on the `users` row (migration `0008_user_password_reset.sql`), and sends the temporary password plus `/reset-password?token=…` link via `src/lib/email.ts`. `workflow.completePasswordReset()` validates and clears the token, sets the new bcrypt hash and logs the event; the user then signs in at `/login`. Only the token hash is stored. Multi-role users switch dashboards using *Act as* in the user menu (`switchRole` checks that the role is in `actor.roles`). With `DEMO_MODE=true`, demo accounts and real accounts live in the same `users` table and share all cycles/cranes; set `DEMO_MODE=false` before go-live.
 
+## “My actions” email alerts and one-click approvals
+
+After every crane state change, `notifyActions(craneId)` (`src/lib/alerts.ts`) resolves the roles waiting via `pendingWith()` and sends each matching template from `ALERT_TEMPLATES` (20 templates, listed in `EMAIL_TRIGGER_TEMPLATES.pdf`, regenerated with `python3 scripts/alert-templates-pdf.py`). Every email states the exact action needed on that crane and links to `/cranes/<id>`. A person with multiple roles receives one email per applicable role template. The `email_alerts` ledger deduplicates by `(crane, role, user, template, stage entry)` so unrelated actions do not spam. Need-to-know rules are enforced on both recipients and body facts (no MPP / quotes / other BUs' bids to unauthorized roles; inactive cranes only to FP&A and Maintenance).
+
+The six approval templates (SCM Head, CEO, MD price approvals; CSO award approval; CBO and CSO claim approvals) include **Approve** and **Reject (comment required)** buttons backed by single-use, 72-hour tokens in `approval_tokens` (SHA-256 hashes only). Approve completes on one click through the normal workflow checks and shows a green **You have approved** screen; Reject opens a comment box when the workflow requires a reason and then shows a red **You have rejected** screen. Used, stale or expired links are rejected.
+
 ## Not built yet (next steps)
 
 - **Company sign-in (Microsoft Entra ID / SSO):** add a provider in `src/lib/auth.ts`; keep the role table as is.
-- **E-mail or Teams alerts** when something lands in a person's inbox, and reminders for overdue steps (`dashboard().overdue` already computes them).
+- **Teams alerts / reminders** for overdue steps (`dashboard().overdue` already computes them).
 - Audit export for Internal Audit; Hindi labels if needed.
 
 ## Working on it
