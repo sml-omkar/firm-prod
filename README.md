@@ -14,7 +14,7 @@ npm run db:demo               # optional: a sample cycle with 24 cranes at diffe
 npm run dev                   # open http://localhost:3100
 ```
 
-On the sign-in page, click any **demo account** (FP&A, Business Team, Maintenance, Strategy, the three BUs, Marketing, Insurance, Treasury, Crane Sales, SCM (scrap), SCM Head, CBO, CSO, MD, CEO, Administrator). All demo users have the password `firm-demo-2026`.
+On the sign-in page, click any **demo account** (FP&A, Business Team, Maintenance, Strategy, the three BUs, Marketing, Insurance, Treasury, Crane Sales, SCM (scrap), SCM Head, CBO, CSO, MD, CEO, Administrator). All demo users have the password `firm-demo-2026`; the demo administrator is `admin@firm.local`. With `DEMO_MODE=true`, people added by the administrator can sign in with their own email and password through the normal form and work on the same cycles and cranes as the demo accounts.
 
 **A first run through:** sign in as FP&A → Cycles → create a cycle → *Download template*, fill a few cranes, upload → *Check file* → *Import*. Then Sales and Maintenance review; as soon as both are done the route is applied automatically, and each crane appears on the dashboard of whoever must act next.
 
@@ -25,6 +25,14 @@ Start again from empty: `npm run db:reset` (then `npm run db:demo` for sample cr
 **Bulk worklists:** each person's "My actions" page is a table they can fill for many cranes at once – Sales (marketable / not, with expected rental months, expected yield and expected utilisation when Marketable), Maintenance (condition, readings; load chart optional), Strategy (offer to BUs), Marketing (catalogues), Insurance (RCs), Treasury (NOC with hypothecation and upload), SCM Head / CEO / MD (prices). Select rows and use "Apply to selected" to fill the same value; only changed rows are saved, and any row with a problem is listed by crane ID while the others save. Maintenance’s review grid keeps all cranes under review available: “Not reviewed” is the default, while “Reviewed” and “All” include completed reviews for changes.
 
 **Active / inactive cranes:** the FP&A fleet upload includes an **Active/Inactive** column (blank means Active). Inactive cranes are visible only to FP&A and Maintenance. Saving either **Deployable** or **Non-Deployable** in Maintenance activates the crane; NRG cranes then appear in Business Team’s Sales review and continue through the normal workflow.
+
+## Adding people and welcome emails
+
+Administrator → *Users* → *Add a person*: enter a real company email, a temporary password (10+ characters) and one or more roles. FIRM emails the person the temporary password and a single-use **Set your password** link (valid 48 hours); after setting their own password they sign in at `/login` with their email and new password. If more than one role is assigned, **Act as** in the user menu switches between their dashboards (e.g. FP&A and Maintenance).
+
+SMTP is configured in `.env` for Microsoft 365 / Entra (see `.env.example`): `SMTP_HOST=smtp.office365.com`, `SMTP_PORT=587`, `SMTP_USER` (full company mailbox address / UPN), `SMTP_PASS` (the Entra SMTP app password), and optionally `SMTP_FROM` and `APP_URL` (public URL used in the reset link; defaults to the request host). Enable **Authenticated SMTP** on that mailbox in the Entra / Exchange admin center. Administrator → *Settings* shows the email status and has a **Send test email** button to verify the credentials against your own mailbox.
+
+If your tenant disables Basic SMTP AUTH, use Entra OAuth2 instead: set `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET` for an Entra app with the `SMTP.SendAsApp` application permission, service principal registration in Exchange, and mailbox permission (steps in `.env.example`); OAuth2 is selected automatically when all three are present. If SMTP is not configured or sending fails, the person is still created and the administrator is told to share the temporary password securely.
 
 ## Check it works
 

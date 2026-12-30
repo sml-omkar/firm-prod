@@ -430,6 +430,53 @@ This file maps the change requests from this working session to the implementati
 - Reworked the user list into expandable cards with an avatar initial, email, active/inactive badge, role pills, and a people count.
 - Preserved all existing user save, password-reset, activation, role, and BU field names and server actions.
 
+## 20. Welcome email with temporary password and reset link for new people (demo + real users on shared data)
+
+**Request:** When an administrator adds a person from **Add a person** with a real company email, email them the set temporary password and a link to reset the password; after resetting they can sign in with their assigned access and switch dashboards with **Act as** when they have multiple roles. Demo users and real users should be able to log in and work on the same data, with the demo administrator used for now.
+
+**Changed files:**
+
+- `.env.example`
+- `package.json`, `package-lock.json` (`nodemailer`, `@types/nodemailer`)
+- `src/db/schema.ts`, `drizzle/0008_user_password_reset.sql`, `drizzle/meta/_journal.json`, `drizzle/meta/0008_snapshot.json`
+- `src/lib/email.ts`, `src/lib/reset-token.ts`
+- `src/lib/workflow.ts`
+- `src/app/actions.ts`
+- `src/app/reset-password/page.tsx`, `src/app/reset-password/ResetForm.tsx`
+- `src/app/(app)/admin/users/page.tsx`, `src/app/(app)/admin/settings/page.tsx`, `src/app/login/page.tsx`
+- `README.md`, `HANDOVER.md`
+- `tests/invite.test.ts`
+- `REQUESTED_CHANGES.md`
+
+**Implementation:**
+
+- Added SMTP config in `.env` (`SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `APP_URL`) so the company app password stays out of the database; `src/lib/email.ts` sends through nodemailer (STARTTLS on 587, TLS on 465) and builds the reset URL from `APP_URL` or the request host. Admin → *Settings* shows whether email delivery is configured.
+- Added `reset_token_hash` and `reset_expires_at` to `users` in migration `0008_user_password_reset.sql`. Only a SHA-256 hash of a single-use 32-byte token is stored, valid for 48 hours (`src/lib/reset-token.ts`).
+- `workflow.saveUser()` now hashes the temporary password, issues the reset token, and sends a welcome email containing the login email, temporary password, assigned role labels, and the `/reset-password?token=…` link. If SMTP is unconfigured or fails, the user is still created and the admin gets a clear message to share the password securely; success and failure are recorded in the audit log.
+- Added the public **Set your password** page (`src/app/reset-password/`) and `resetPasswordWithTokenAction`; `workflow.completePasswordReset()` checks token validity/expiry/user status, enforces a 10+ character password, updates the bcrypt hash, clears the token, and logs the event. On success the user is directed to `/login` to sign in with their new password.
+- Verified the existing **Act as** switcher in the app layout and `switchRole()` gate: multi-role users can switch between their assigned dashboards, and no extra role access is granted.
+- Kept `DEMO_MODE=true` one-click demo accounts (demo admin `admin@firm.local` / `firm-demo-2026`) alongside real accounts in the same `users` table and shared cycles/cranes; updated the login demo notice and admin copy accordingly.
+
+## 21. Microsoft 365 / Entra SMTP credentials, OAuth2 option, and test email
+
+**Request:** We are using Microsoft Entra (Microsoft 365) SMTP credentials for the welcome / password-reset emails.
+
+**Changed files:**
+
+- `.env.example`
+- `src/lib/email.ts`, `src/lib/workflow.ts`
+- `src/app/actions.ts`, `src/app/(app)/admin/settings/page.tsx`
+- `README.md`, `HANDOVER.md`
+- `tests/invite.test.ts`
+- `REQUESTED_CHANGES.md`
+
+**Implementation:**
+
+- Defaulted SMTP to Microsoft 365 / Exchange Online (`SMTP_HOST=smtp.office365.com`, `SMTP_PORT=587`, STARTTLS) and documented the Entra per-mailbox setup: enable **Authenticated SMTP** on the sending mailbox, use the full mailbox address (UPN) as `SMTP_USER`, and the Entra SMTP app password as `SMTP_PASS`.
+- Added `mailErrorHint()` so common Microsoft 365 failures (`535 5.7.3 Authentication unsuccessful`, `AUTH not supported`) return actionable admin guidance instead of a generic error; shown in the Add a person result and in the audit log.
+- Added an optional Entra OAuth2 / XOAUTH2 mode for tenants where Basic SMTP AUTH is disabled: setting all three `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and `AZURE_CLIENT_SECRET` selects OAuth2 automatically (no `SMTP_AUTH` switch needed; an app-password setup works with only `SMTP_USER` and `SMTP_PASS`). A `client_credentials` token is requested for `https://outlook.office365.com/.default` and passed to nodemailer as `OAuth2`. Setup steps for `SMTP.SendAsApp` and the Exchange service principal / mailbox permission are in `.env.example`.
+- Added a **Send test email** button in Administrator → *Settings* that sends a test message to the signed-in administrator's mailbox and surfaces the exact SMTP error (or confirmation) so credentials can be verified before adding people.
+
 ## Requests handled without production code changes
 
 ### Demo-data deletion instructions
@@ -443,7 +490,7 @@ Reviewed the architecture, workflow, security, tests, and production readiness. 
 ## Verification performed
 
 - `npm run typecheck` — passed.
-- `npm test` — **75/75 tests passed across 11 test files**, including the new active/inactive, Marketable + Deployable routing, NOC, Sales forecast and Excel tests.
+- `npm test` — **83/83 tests passed across 12 test files**, including the new active/inactive, Marketable + Deployable routing, NOC, Sales forecast, Excel, welcome-email, password-reset, Entra app-password and Entra OAuth2 tests.
 - `npm run build` — production build passed.
 - `git diff --check` — passed.
 - Checked that no root-layout revalidation calls remain.
@@ -459,3 +506,6 @@ Reviewed the architecture, workflow, security, tests, and production readiness. 
 - Checked that MD Approve/Reject actions use the prominent responsive button treatment without changing approval behavior.
 - Checked that the Business Team shortcut targets the Your action anchor only for available review, rental SO, or claim-back actions.
 - Checked that the admin Add a person form retains its existing field names and user actions while using the new structured layout.
+- Checked that new people receive an email with the temporary password and single-use 48-hour reset link, that the reset link cannot be reused and invalidates the temporary password, and that SMTP failure still creates the person with a clear admin warning.
+- Checked that multi-role users can act as each assigned role and that demo admin and real invited users share the same database and workflow data.
+- Checked Microsoft 365 / Entra app-password SMTP defaults (no extra auth-mode variable needed), actionable Microsoft 365 auth error hints, and automatic Entra OAuth2 / XOAUTH2 detection, token request and transport path.

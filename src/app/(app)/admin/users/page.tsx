@@ -26,7 +26,7 @@ function UserFields({ u }: { u?: User }) {
         <h3 className="text-sm font-semibold text-slate-900">Login and BU access</h3>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
           <label className="field"><span>BU (only for BU role)</span><select name="buCode" defaultValue=""><option value="">—</option>{activeBus().map((b) => <option key={b.code} value={b.code}>{b.code} – {b.name}</option>)}</select><small className="mt-1 block text-xs text-slate-500">Required when the International BU role is selected.</small></label>
-          <label className="field"><span>Temporary password (10+ characters)</span><input name="password" type="password" required minLength={10} autoComplete="new-password" /><small className="mt-1 block text-xs text-slate-500">Share this password securely with the new user.</small></label>
+          <label className="field"><span>Temporary password (10+ characters)</span><input name="password" type="password" required minLength={10} autoComplete="new-password" /><small className="mt-1 block text-xs text-slate-500">Emailed to the person along with a link to set their own password.</small></label>
         </div>
       </div>}
       <fieldset>
@@ -55,10 +55,10 @@ export default async function Users() {
     <>
       <PageHead eyebrow="Administration" title="User management" sub="Administrators manage people and roles only – they can't act on cranes." />
       <div className="space-y-6">
-        <Card title="Add a person" sub="Create a login and assign the person's FIRM access.">
+        <Card title="Add a person" sub="Create a login, assign FIRM access, and email the person their temporary password and password reset link.">
           <ActionForm action={saveUserAction} submit="Add person">
             <UserFields />
-            <p className="text-xs text-slate-500">The temporary password must contain at least 10 characters. The new person can sign in with their email and this password.</p>
+            <p className="text-xs text-slate-500">The temporary password must contain at least 10 characters. The welcome email includes the temporary password and a single-use link (valid 48 hours) to set a new password. If several roles are assigned, the person can switch dashboards from the user menu after signing in.</p>
           </ActionForm>
         </Card>
 

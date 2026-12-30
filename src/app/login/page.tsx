@@ -22,7 +22,7 @@ export default async function LoginPage() {
       <div className="card p-6 shadow-sm"><LoginForm /></div>
       {demo && (
         <div className="mt-6 rounded-xl border border-amber-300 bg-amber-50 p-4">
-          <p className="mb-3 text-xs font-medium text-amber-900">Demo mode – one-click sign-in. Turn DEMO_MODE off on any shared server.</p>
+          <p className="mb-3 text-xs font-medium text-amber-900">Demo mode – one-click sign-in for demo accounts (admin: <code>admin@firm.local</code> / <code>firm-demo-2026</code>). People added by the administrator sign in above with their own email and password and see the same data. Turn <code>DEMO_MODE</code> off before go-live.</p>
           <div className="grid grid-cols-2 gap-2">
             {DEMO_USERS.map((u) => (
               <form key={u.email} action={demoLoginAction}>

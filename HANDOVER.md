@@ -18,6 +18,8 @@ Next.js 15 (App Router, server components + server actions) · React 19 · TypeS
 | `src/lib/bulk.ts` | Bulk upload: one spec per action (who, which cranes, info columns, input columns, how a row is applied via workflow.ts). Excel template, preview, apply with per-row results; documents matched by file name. |
 | `src/lib/files.ts` | Upload checks (extension **and** file signature, 20 MB), storage outside the web root. |
 | `src/lib/auth.ts` | Sign-in, 12-hour httpOnly session, user and roles re-read on every request. |
+| `src/lib/email.ts`, `src/lib/reset-token.ts` | Microsoft 365 / Entra SMTP mail (from `.env`: `SMTP_HOST=smtp.office365.com`, `SMTP_PORT=587`, `SMTP_USER`, `SMTP_PASS` app password; all three `AZURE_*` values switch automatically to OAuth2 / XOAUTH2), test email, welcome email with temporary password and reset link, single-use SHA-256 token helpers (48 h). |
+| `src/app/reset-password/` | Public *Set your password* page and form; on success redirects to `/login`. |
 | `src/db/schema.ts` | Tables. Migrations in `drizzle/` (`npx drizzle-kit generate` after schema changes). |
 | `src/app/actions.ts` | Thin server actions: read form → call workflow → show result. |
 | `src/app/(app)/…` | Pages: My actions (inbox + leadership summary), Cranes, Crane page, Cycles, Cycle page (upload, finalise, close), Admin users / settings. |
@@ -79,6 +81,10 @@ Only the domestic claim-back rental **fetches** an SO from SAP. Everything else 
 | **Available from** (today: upload template column) | FP&A upload / nightly job | `fetchAvailability(crane)` | Return the date the crane can be handed over (end of rental, planned release); FIRM stores it in `cranes.available_from`. Blank in the template = SO end. |
 
 Other SAP points worth adding later: pull the fleet master (YOM, SAP status, current SO, yield, utilisation) instead of the Excel upload, and push the final status back to the asset master.
+
+## Welcome email, password reset and mixed demo / real users
+
+When an Administrator adds a person in *Users → Add a person*, `workflow.saveUser()` hashes the temporary password, stores a single-use `reset_token_hash` and `reset_expires_at` (48 hours) on the `users` row (migration `0008_user_password_reset.sql`), and sends the temporary password plus `/reset-password?token=…` link via `src/lib/email.ts`. `workflow.completePasswordReset()` validates and clears the token, sets the new bcrypt hash and logs the event; the user then signs in at `/login`. Only the token hash is stored. Multi-role users switch dashboards using *Act as* in the user menu (`switchRole` checks that the role is in `actor.roles`). With `DEMO_MODE=true`, demo accounts and real accounts live in the same `users` table and share all cycles/cranes; set `DEMO_MODE=false` before go-live.
 
 ## Not built yet (next steps)
 

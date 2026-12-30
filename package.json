@@ -2,7 +2,7 @@
   "name": "firm",
   "version": "1.0.0",
   "private": true,
-  "description": "FIRM \u2013 Fleet Exit Cycle (Sanghvi Movers Ltd)",
+  "description": "FIRM – Fleet Exit Cycle (Sanghvi Movers Ltd)",
   "scripts": {
     "dev": "next dev -p 3100",
     "build": "next build",
@@ -20,6 +20,7 @@
     "exceljs": "^4.4.0",
     "jose": "^6.3.1",
     "next": "^15.5.31",
+    "nodemailer": "^11.4.1",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -29,6 +30,7 @@
   "devDependencies": {
     "@types/bcryptjs": "^2.4.6",
     "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

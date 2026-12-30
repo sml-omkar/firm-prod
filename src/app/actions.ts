@@ -5,6 +5,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireActor, signIn, signOut, switchRole } from "@/lib/auth";
 import { AccessDenied, RuleError } from "@/lib/actor";
+import { appOrigin, mailErrorHint, sendTestEmail } from "@/lib/email";
 import * as wf from "@/lib/workflow";
 import { inArray as _inArray } from "drizzle-orm";
 import * as bulkLib from "@/lib/bulk";
@@ -224,11 +225,26 @@ export async function saveBuAction(_: FormState, f: FormData) {
 }
 export async function saveUserAction(_: FormState, f: FormData) {
   return run(async () => {
-    await wf.saveUser(await requireActor(), {
+    const creating = !str(f, "userId");
+    const r = await wf.saveUser(await requireActor(), {
       id: Number(str(f, "userId")) || undefined, name: str(f, "name"), email: str(f, "email"), roles: f.getAll("roles").map(String),
       buCode: str(f, "buCode"), designation: str(f, "designation"), password: str(f, "password"),
+      appUrl: appOrigin(await headers()),
     });
+    if (!creating) return "Person updated.";
+    if (r.emailSent) return "Person added. Welcome email with the temporary password and password reset link sent.";
+    return `Person added, but the welcome email was not sent: ${r.emailError ?? "unknown error"}. Share the temporary password securely.`;
   });
+}
+export async function resetPasswordWithTokenAction(_: FormState, f: FormData) {
+  try {
+    await wf.completePasswordReset(str(f, "token"), str(f, "password"));
+    return { ok: "Your password has been set. Sign in with your email and new password.", at: Date.now() };
+  } catch (e) {
+    if (e instanceof RuleError || e instanceof AccessDenied) return { error: e.message, at: Date.now() };
+    console.error(e);
+    return { error: "Could not set your password. Try again.", at: Date.now() };
+  }
 }
 export async function userActiveAction(_: FormState, f: FormData) {
   return run(async () => { await wf.setUserActive(await requireActor(), Number(str(f, "userId")), str(f, "active") === "true"); });
@@ -238,6 +254,15 @@ export async function resetPasswordAction(_: FormState, f: FormData) {
 }
 export async function saveSettingsAction(_: FormState, f: FormData) {
   return run(async () => { await wf.saveSettings(await requireActor(), Object.fromEntries(f.entries())); });
+}
+export async function testEmailAction(_: FormState) {
+  return run(async () => {
+    const a = await requireActor();
+    if (a.role !== "ADMIN") throw new AccessDenied("Only Administrator can test email.");
+    try { await sendTestEmail(a.email); }
+    catch (e) { throw new RuleError(mailErrorHint(e)); }
+    return `Test email sent to ${a.email}.`;
+  });
 }
 
 // ---- bulk worklists: each row is saved on its own; one bad row doesn't block the others ----

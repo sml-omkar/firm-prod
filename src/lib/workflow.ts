@@ -20,6 +20,8 @@ import {
 import { addDays, todayIST, inr, signedPct, fmtDate, quoteMoney } from "./format";
 import { benchmarkFor, availableOn } from "./rules";
 import { checkFile, storeBytes } from "./files";
+import { mailErrorHint, sendWelcomeEmail, smtpConfig } from "./email";
+import { hashResetToken, isResetToken, newResetToken, resetExpiry } from "./reset-token";
 import { parseWorkbook, type ParsedRow } from "./importer";
 import { offeredTo } from "./access";
 import * as sap from "./sap";
@@ -863,12 +865,18 @@ export async function updateValues(a: Actor, craneId: number, input: Partial<Rec
 }
 
 // ---------- users & settings (Administrator) ----------
-export async function saveUser(a: Actor, input: { id?: number; name: unknown; email: unknown; roles: string[]; buCode?: unknown; designation?: unknown; password?: unknown }) {
+export type SaveUserResult = { id: number; emailSent: boolean; emailError?: string };
+export type ResetResult = { id: number; name: string; email: string };
+
+export async function saveUser(a: Actor, input: {
+  id?: number; name: unknown; email: unknown; roles: string[];
+  buCode?: unknown; designation?: unknown; password?: unknown; appUrl?: string;
+}): Promise<SaveUserResult> {
   needRole(a, "ADMIN");
   const name = needText(input.name, "Name", 2, 80);
   const email = String(input.email ?? "").trim().toLowerCase();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new RuleError("Enter a valid email.");
-  const roles = input.roles.filter((r) => (ROLES as readonly string[]).includes(r));
+  const roles = input.roles.filter((r) => (ROLES as readonly string[]).includes(r)) as Role[];
   if (roles.length === 0) throw new RuleError("Give the person at least one role.");
   const buCode = roles.includes("BU") ? String(input.buCode ?? "") : null;
   if (roles.includes("BU") && !activeBus().some((b) => b.code === buCode)) throw new RuleError("Choose which BU (an active one).");
@@ -876,19 +884,63 @@ export async function saveUser(a: Actor, input: { id?: number; name: unknown; em
   const dupe = await db.select().from(schema.users).where(eq(schema.users.email, email));
   if (dupe.length && dupe[0].id !== input.id) throw new RuleError(`${email} already has an account.`);
   let id = input.id;
+  let token: string | null = null;
+  let tempPassword = "";
   if (id) {
     if (id === a.id && !roles.includes("ADMIN")) throw new RuleError("You can't remove your own Administrator role.");
     await db.update(schema.users).set({ name, email, buCode, designation: cleanText(input.designation, 80) || null }).where(eq(schema.users.id, id));
   } else {
-    const pw = String(input.password ?? "");
-    if (pw.length < 10) throw new RuleError("Temporary password: at least 10 characters.");
-    const [u] = await db.insert(schema.users).values({ name, email, buCode, designation: cleanText(input.designation, 80) || null, passwordHash: await bcrypt.hash(pw, 10) }).returning();
+    tempPassword = String(input.password ?? "");
+    if (tempPassword.length < 10) throw new RuleError("Temporary password: at least 10 characters.");
+    token = newResetToken();
+    const [u] = await db.insert(schema.users).values({
+      name, email, buCode, designation: cleanText(input.designation, 80) || null,
+      passwordHash: await bcrypt.hash(tempPassword, 10),
+      resetTokenHash: hashResetToken(token), resetExpiresAt: resetExpiry(),
+    }).returning();
     id = u.id;
   }
   await db.delete(schema.userRoles).where(eq(schema.userRoles.userId, id!));
   await db.insert(schema.userRoles).values(roles.map((role) => ({ userId: id!, role })));
   await log(null, a, input.id ? "User updated" : "User added", `${name} · ${roles.join(", ")}`);
-  return id!;
+
+  if (!token) return { id: id!, emailSent: false };
+  if (!smtpConfig()) return { id: id!, emailSent: false, emailError: "Email is not configured (set SMTP_HOST, SMTP_USER, SMTP_PASS in .env)." };
+  const origin = (input.appUrl ?? process.env.APP_URL ?? "http://localhost:3100").replace(/\/+$/, "");
+  const resetUrl = `${origin}/reset-password?token=${encodeURIComponent(token)}`;
+  try {
+    await sendWelcomeEmail({ name, email, password: tempPassword, resetUrl, roles });
+    await log(null, a, "Welcome email sent", email);
+    return { id: id!, emailSent: true };
+  } catch (e) {
+    const msg = mailErrorHint(e);
+    await log(null, a, "Welcome email failed", `${email} · ${msg.slice(0, 300)}`);
+    return { id: id!, emailSent: false, emailError: msg };
+  }
+}
+
+/** Check a single-use password reset link before showing the form. */
+export async function validateResetToken(token: unknown): Promise<ResetResult | null> {
+  if (!isResetToken(token)) return null;
+  const db = await getDb();
+  const [u] = await db.select().from(schema.users).where(eq(schema.users.resetTokenHash, hashResetToken(token)));
+  if (!u || !u.active || !u.resetExpiresAt || u.resetExpiresAt.getTime() <= Date.now()) return null;
+  return { id: u.id, name: u.name, email: u.email };
+}
+
+/** User follows the link from the welcome email and sets their own password. Token is single-use. */
+export async function completePasswordReset(token: unknown, password: unknown): Promise<void> {
+  const user = await validateResetToken(token);
+  if (!user) throw new RuleError("This password reset link is invalid or has expired. Ask the administrator for a new one.");
+  const pw = String(password ?? "");
+  if (pw.length < 10 || pw.length > 200) throw new RuleError("Password: at least 10 characters.");
+  const db = await getDb();
+  await db.update(schema.users).set({
+    passwordHash: await bcrypt.hash(pw, 10),
+    resetTokenHash: null,
+    resetExpiresAt: null,
+  }).where(eq(schema.users.id, user.id));
+  await log(null, SYSTEM({ ...user, roles: [], role: "SYSTEM" as Role, buCode: null }), "Password set by user", user.email);
 }
 
 export async function setUserActive(a: Actor, userId: number, active: boolean) {

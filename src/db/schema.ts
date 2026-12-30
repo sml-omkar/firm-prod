@@ -11,6 +11,8 @@ export const users = pgTable("users", {
   buCode: text("bu_code"), // BU1 / BU2 / BU3 for international BU users
   designation: text("designation"),
   lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
+  resetTokenHash: text("reset_token_hash"), // SHA-256 of the single-use welcome / password-reset token
+  resetExpiresAt: timestamp("reset_expires_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("users_email_uq").on(t.email)]);
 
