@@ -29,6 +29,8 @@ export default async function CranePage({ params }: { params: Promise<{ id: stri
   const stage = c.stage as Stage;
   const bu = a.role === "BU";
   const businessAction = hasBusinessTeamAction(a, d);
+  const strategyAction = hasStrategyAction(a, d);
+  const strategySale = a.role === "STRATEGY" && stage === "OFFERED";
 
   const days = d.row?.daysInStage ?? 0;
   const waiting = d.fullStatus || ["IN_REVIEW", "DOCUMENTS"].includes(d.crane.stage) ? d.pending.map((p) => (p === "BU" ? "BUs" : ROLE_LABEL[p])).join(", ") : "";
@@ -37,7 +39,11 @@ export default async function CranePage({ params }: { params: Promise<{ id: stri
       <PageHead back={{ href: "/cranes", label: "Back" }} eyebrow={`Crane · ${c.equipmentId}`}
         title={<span className="flex flex-wrap items-center gap-3">{`${c.make} ${c.model}`}<StageChip stage={stage} outcome={c.outcome} /></span>}
         sub={`${c.equipmentId} · ${Number(c.capacityT)} T ${c.craneType}${bu ? "" : ` · ${d.cycle.name}`}`}
-        actions={businessAction ? <a href="#your-action" className="btn-primary">Go to Your action</a> : undefined} />
+        actions={businessAction || strategyAction || strategySale ? <div className="flex flex-wrap gap-2">
+          {businessAction && <a href="#your-action" className="btn-primary">Go to Your action</a>}
+          {strategyAction && <a href="#your-action" className="btn-primary">Your action</a>}
+          {strategySale && <a href="#send-to-sale" className="btn-danger-outline">Don&apos;t transfer – send to sale instead</a>}
+        </div> : undefined} />
 
       <p className={`-mt-3 mb-5 text-sm ${d.mine ? "font-medium text-brand" : "text-slate-600"}`}>
         {stage === "CLOSED" ? closedText(d) : d.sub}
@@ -70,6 +76,17 @@ function hasBusinessTeamAction(a: Actor, d: Detail): boolean {
   if (stage === "CLOSING" && c.claimId) return true;
   const claimOpen = c.approvalKind === "CLAIM" || !!c.claimId;
   return CLAIMABLE.includes(stage) && !claimOpen && !c.lockedAt;
+}
+
+// Strategy can offer/award, transfer an awarded crane, or start an international claim-back.
+function hasStrategyAction(a: Actor, d: Detail): boolean {
+  if (a.role !== "STRATEGY") return false;
+  const c = d.crane;
+  const stage = c.stage as Stage;
+  if (stage === "OFFERED") return true;
+  if (stage === "CLOSING" && c.awardBidId && !c.claimId) return true;
+  const claimOpen = c.approvalKind === "CLAIM" || !!c.claimId;
+  return INTL_CLAIMABLE.includes(stage) && !claimOpen && !c.lockedAt;
 }
 
 function Tracker({ d }: { d: Detail }) {
@@ -153,11 +170,15 @@ function ActionPanel({ a, d }: { a: Actor; d: Detail }) {
         <label className="field"><span>Reason for the award</span><textarea name="reason" rows={2} required minLength={10} maxLength={300} /></label>
       </ActionForm>);
     forms.push(
-      <details key="decline" className="text-sm"><summary className="cursor-pointer text-slate-600">Don&apos;t transfer – send to sale instead</summary>
-        <ActionForm className="mt-3" action={act.declineOfferAction} hidden={h} submit="Send to sale" tone="danger" confirm="Close the BU offer and apply the sale route? Open bids will be closed.">
+      <section key="decline" id="send-to-sale" className="scroll-mt-24 rounded-xl border border-red-200 bg-red-50 p-4">
+        <div className="mb-3">
+          <h3 className="text-sm font-semibold text-slate-900">Don&apos;t transfer – send to sale instead</h3>
+          <p className="mt-1 text-xs text-slate-500">Close the BU offer and apply the sale route. Open bids will be closed.</p>
+        </div>
+        <ActionForm action={act.declineOfferAction} hidden={h} submit="Send to sale" tone="danger" confirm="Close the BU offer and apply the sale route? Open bids will be closed.">
           <label className="field"><span>Reason</span><input name="reason" required minLength={5} maxLength={300} /></label>
         </ActionForm>
-      </details>);
+      </section>);
   }
   if (stage === "OFFERED" && a.role === "BU" && a.buCode && d.offered.includes(a.buCode)) {
     const mine = d.bids.find((b) => b.bu === a.buCode && b.status === "ACTIVE");

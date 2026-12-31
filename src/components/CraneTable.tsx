@@ -85,6 +85,13 @@ const yourReply: Col = { key: "yourReply", label: "Your reply", cell: (r) => {
   if (!b) return <Pill tone="amber">Reply needed</Pill>;
   return <span className="text-xs">{b.interested ? `${b.currency} ${b.rate?.toLocaleString("en-IN")}/m · ${b.months} m` : "Not interested"}<br /><span className="text-slate-500">can change until window closes</span></span>;
 } };
+const strategyActions: Col = {
+  key: "strategyActions", label: "Strategy actions", right: true,
+  cell: (r) => r.stage === "OFFERED" ? <div className="flex flex-wrap justify-end gap-2">
+    <Link href={`/cranes/${r.id}#your-action`} className="btn-primary min-h-9 px-3 py-1.5 text-xs" aria-label={`Go to ${r.equipmentId} Your action`}>Your action</Link>
+    <Link href={`/cranes/${r.id}#send-to-sale`} className="btn-danger-outline min-h-9 px-3 py-1.5 text-xs" aria-label={`Send ${r.equipmentId} to sale`}>Send to sale</Link>
+  </div> : dash,
+};
 
 function closedRef(r: RegisterRow) {
   return [r.x.retirementNo, r.x.soNo, r.x.transferNo, r.x.rentalSoNo].filter(Boolean).join(" · ") || (r.x.routeReason ?? "");
@@ -94,7 +101,7 @@ const COLS: Partial<Record<Role, Col[]>> & { default: Col[] } = {
   default: [crane, cls, perf, stage, withCol, days],
   SALES: [crane, cls, perf, loc, reviews, avail, stage, days],
   MAINTENANCE: [crane, cls, maintInfo, loc, stage, days],
-  STRATEGY: [crane, cls, perf, maintInfo, avail, bidsCol, stage, days],
+  STRATEGY: [crane, cls, perf, maintInfo, avail, bidsCol, strategyActions, stage, days],
   CSO: [crane, perf, award, bidsCol, stage, days],
   CBO: [crane, perf, claimCol, bidsCol, stage, withCol, days],
   FPNA: [crane, cls, perf, mpp, reviews, avail, stage, withCol, days],
@@ -110,7 +117,7 @@ const COLS: Partial<Record<Role, Col[]>> & { default: Col[] } = {
   ADMIN: [crane, cls, stage, withCol, days],
 };
 export function colsFor(role: Role, override?: string[]) {
-  const all = [crane, cls, perf, stage, withCol, days, loc, reviews, maintInfo, mpp, bidsCol, award, claimCol, docs, ids, quotesCol, mode, hoursCol, avail, replyBy, yourReply];
+  const all = [crane, cls, perf, stage, withCol, days, loc, reviews, maintInfo, mpp, bidsCol, award, claimCol, docs, ids, quotesCol, mode, hoursCol, avail, replyBy, yourReply, strategyActions];
   return override ? override.map((k) => all.find((c) => c.key === k)!).filter(Boolean) : COLS[role] ?? COLS.default;
 }
 
@@ -137,9 +144,15 @@ export function CraneTable({ rows, role, cols: override }: { rows: RegisterRow[]
             </div>
             {hasStage && r.sub && <p className="mt-2 text-xs text-slate-600">{r.sub}</p>}
             <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
-              {rest.filter((c) => c.key !== "days").slice(0, 4).map((c) => <div key={c.key} className="min-w-0"><dt className="text-[11px] uppercase tracking-wide text-slate-500">{c.label}</dt><dd className="mt-0.5 text-sm">{c.cell(r)}</dd></div>)}
+              {rest.filter((c) => c.key !== "days" && c.key !== "strategyActions").slice(0, 4).map((c) => <div key={c.key} className="min-w-0"><dt className="text-[11px] uppercase tracking-wide text-slate-500">{c.label}</dt><dd className="mt-0.5 text-sm">{c.cell(r)}</dd></div>)}
             </dl>
-            <Link href={`/cranes/${r.id}`} className="mt-3 inline-block text-sm font-medium text-brand">Open →</Link>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Link href={`/cranes/${r.id}`} className="mr-1 inline-block text-sm font-medium text-brand">Open →</Link>
+              {role === "STRATEGY" && r.stage === "OFFERED" && <>
+                <Link href={`/cranes/${r.id}#your-action`} className="btn-primary min-h-9 px-3 py-1.5 text-xs" aria-label={`Go to ${r.equipmentId} Your action`}>Your action</Link>
+                <Link href={`/cranes/${r.id}#send-to-sale`} className="btn-danger-outline min-h-9 px-3 py-1.5 text-xs" aria-label={`Send ${r.equipmentId} to sale`}>Send to sale</Link>
+              </>}
+            </div>
           </li>
         ))}
       </ul>

@@ -500,6 +500,26 @@ This file maps the change requests from this working session to the implementati
 - Added `/approval/[token]`: Approve records through the normal `workflow.ts` role/stage/business-rule checks and shows a **green “You have approved”** screen; Reject opens a **comment box** because the workflow requires a reason, then shows a **red “You have rejected”** screen. Both show the crane details permitted for that role. Used, expired, stale or tampered links are refused; `submitApprovalDecision` in `src/app/approval/actions.ts` handles the comment form.
 - Generated `EMAIL_TRIGGER_TEMPLATES.pdf` from the live `ALERT_TEMPLATES` catalogue using `scripts/alert-templates-pdf.py`; it lists all 20 templates with trigger, subject, exact action wording, where to act, allowed facts, approval-link flag, and multi-role / approval examples.
 
+## 23. Add direct Strategy action shortcuts
+
+**Request:** In the Strategy UI, make it easy to open a particular crane's **Your action** section and find **Don't transfer – send to sale instead**.
+
+**Changed files:**
+
+- `src/components/CraneTable.tsx`
+- `src/components/Worklists.tsx`
+- `src/app/(app)/page.tsx`
+- `src/app/(app)/cranes/[id]/page.tsx`
+- `REQUESTED_CHANGES.md`
+
+**Implementation:**
+
+- Added **Your action** and **Send to sale** buttons to Strategy crane-register rows and the **Bids to decide** table, including mobile layouts.
+- Added the same direct crane links to the Strategy **Ready to offer** grid.
+- Added Strategy-only **Your action** and **Don't transfer – send to sale instead** buttons to the crane page header when those actions are available.
+- Replaced the collapsed send-to-sale `<details>` control with a visible red section anchored at `#send-to-sale`; **Your action** remains anchored at `#your-action`.
+- Preserved the existing offer, award, decline, reason, confirmation, and workflow behavior.
+
 ## Requests handled without production code changes
 
 ### Demo-data deletion instructions
@@ -529,6 +549,7 @@ Reviewed the architecture, workflow, security, tests, and production readiness. 
 - Checked that MD Approve/Reject actions use the prominent responsive button treatment without changing approval behavior.
 - Checked that the Business Team shortcut targets the Your action anchor only for available review, rental SO, or claim-back actions.
 - Checked that the admin Add a person form retains its existing field names and user actions while using the new structured layout.
+- Checked that Strategy dashboard and crane-register links target the crane Your action and send-to-sale anchors, and that the send-to-sale form is visible rather than collapsed.
 - Checked that new people receive an email with the temporary password and single-use 48-hour reset link, that the reset link cannot be reused and invalidates the temporary password, and that SMTP failure still creates the person with a clear admin warning.
 - Checked that multi-role users can act as each assigned role and that demo admin and real invited users share the same database and workflow data.
 - Checked Microsoft 365 / Entra app-password SMTP defaults (no extra auth-mode variable needed), actionable Microsoft 365 auth error hints, and automatic Entra OAuth2 / XOAUTH2 detection, token request and transport path.

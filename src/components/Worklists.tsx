@@ -244,7 +244,7 @@ export function OfferGrid({ rows, bus }: { rows: RegisterRow[]; bus: { code: str
         <button type="submit" className="bar-btn bar-btn-primary">Offer {g.sel.size}</button>
       </SelectionBar>}>
       <table className="tbl">
-        <thead><tr><SelHead g={g} /><th className="sticky left-10 z-[2] !bg-slate-50">Crane</th><th>Class</th><th className="text-right">Yield</th><th className="text-right">Util.</th><th>Condition</th><th>Hours</th><th>Available from</th></tr></thead>
+        <thead><tr><SelHead g={g} /><th className="sticky left-10 z-[2] !bg-slate-50">Crane</th><th>Class</th><th className="text-right">Yield</th><th className="text-right">Util.</th><th>Condition</th><th>Hours</th><th>Available from</th><th>Actions</th></tr></thead>
         <tbody>{rows.map((r) => (
           <tr key={r.id} className={g.sel.has(r.id) ? "sel" : g.changed(r.id) ? "chg" : ""}>
             <td className="sticky left-0 z-[1] w-10 bg-white"><input type="checkbox" name="ids" value={r.id} checked={g.sel.has(r.id)} onChange={() => g.toggle(r.id)} className="chk" aria-label={`Select ${r.equipmentId}`} /></td>
@@ -254,6 +254,10 @@ export function OfferGrid({ rows, bus }: { rows: RegisterRow[]; bus: { code: str
             <td className="text-xs">{r.x.maintDeployable ? "Deployable" : "—"}</td>
             <td className="num text-xs">{r.x.hours?.toLocaleString("en-IN") ?? "—"}</td>
             <td className="text-xs">{r.x.available && r.x.available > today() ? fmtDate(r.x.available) : "Now"}</td>
+            <td>{r.stage === "OFFERED" && <div className="flex flex-wrap gap-2">
+              <Link href={`/cranes/${r.id}#your-action`} className="btn-primary min-h-9 px-3 py-1.5 text-xs" aria-label={`Go to ${r.equipmentId} Your action`}>Your action</Link>
+              <Link href={`/cranes/${r.id}#send-to-sale`} className="btn-danger-outline min-h-9 px-3 py-1.5 text-xs" aria-label={`Send ${r.equipmentId} to sale`}>Send to sale</Link>
+            </div>}</td>
           </tr>))}</tbody>
       </table>
     </Shell>

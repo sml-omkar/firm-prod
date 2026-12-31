@@ -63,7 +63,7 @@ export default async function Home() {
   if (r === "STRATEGY") {
     const fresh = pick((x) => x.stage === "OFFERED" && x.x.offerBus.length === 0);
     if (fresh.length) sections.push({ id: "offer", title: "Ready to offer", rows: fresh, node: <OfferGrid key="o" rows={fresh} bus={activeBus().map((b) => ({ code: b.code, name: b.name }))} /> });
-    table("award", "Bids to decide", "Compare BU bids (best yield in green) and award, or send to sale. Open a crane to act.", pick((x) => x.stage === "OFFERED"), ["crane", "perf", "bids", "stage", "days"]);
+    table("award", "Bids to decide", "Compare BU bids (best yield in green) and award, or send to sale. Open a crane to act.", pick((x) => x.stage === "OFFERED"), ["crane", "perf", "bids", "strategyActions", "stage", "days"]);
     { const m = pick((x) => x.stage === "CLOSING"); if (m.length) sections.push({ id: "transfer", title: "Transfers in SAP", rows: m, node: <SapList key="tr" kind="transfer" rows={m} /> }); }
   }
   if (r === "MARKETING") { const m = pick((x) => x.stage === "DOCUMENTS"); if (m.length) sections.push({ id: "docs", title: "Catalogues needed", rows: m, node: <FileGrid key="c" rows={m} kind="cat" /> }); }
