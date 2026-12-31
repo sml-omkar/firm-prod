@@ -514,9 +514,9 @@ This file maps the change requests from this working session to the implementati
 
 **Implementation:**
 
-- Added **Your action** and **Send to sale** buttons to Strategy crane-register rows and the **Bids to decide** table, including mobile layouts.
+- Added **Review** and **Send to sale** buttons to Strategy crane-register rows and the **Bids to decide** table, including mobile layouts. The outer button is labeled **Review**; the destination panel remains titled **Your action**.
 - Added the same direct crane links to the Strategy **Ready to offer** grid.
-- Added Strategy-only **Your action** and **Don't transfer – send to sale instead** buttons to the crane page header when those actions are available.
+- Added Strategy-only **Review** and **Don't transfer – send to sale instead** buttons to the crane page header when those actions are available.
 - Replaced the collapsed send-to-sale `<details>` control with a visible red section anchored at `#send-to-sale`; **Your action** remains anchored at `#your-action`.
 - Preserved the existing offer, award, decline, reason, confirmation, and workflow behavior.
 
@@ -549,7 +549,7 @@ Reviewed the architecture, workflow, security, tests, and production readiness. 
 - Checked that MD Approve/Reject actions use the prominent responsive button treatment without changing approval behavior.
 - Checked that the Business Team shortcut targets the Your action anchor only for available review, rental SO, or claim-back actions.
 - Checked that the admin Add a person form retains its existing field names and user actions while using the new structured layout.
-- Checked that Strategy dashboard and crane-register links target the crane Your action and send-to-sale anchors, and that the send-to-sale form is visible rather than collapsed.
+- Checked that Strategy outer buttons are labeled **Review**, target the crane Your action and send-to-sale anchors, and that the send-to-sale form is visible rather than collapsed.
 - Checked that new people receive an email with the temporary password and single-use 48-hour reset link, that the reset link cannot be reused and invalidates the temporary password, and that SMTP failure still creates the person with a clear admin warning.
 - Checked that multi-role users can act as each assigned role and that demo admin and real invited users share the same database and workflow data.
 - Checked Microsoft 365 / Entra app-password SMTP defaults (no extra auth-mode variable needed), actionable Microsoft 365 auth error hints, and automatic Entra OAuth2 / XOAUTH2 detection, token request and transport path.

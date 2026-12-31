@@ -255,7 +255,7 @@ export function OfferGrid({ rows, bus }: { rows: RegisterRow[]; bus: { code: str
             <td className="num text-xs">{r.x.hours?.toLocaleString("en-IN") ?? "—"}</td>
             <td className="text-xs">{r.x.available && r.x.available > today() ? fmtDate(r.x.available) : "Now"}</td>
             <td>{r.stage === "OFFERED" && <div className="flex flex-wrap gap-2">
-              <Link href={`/cranes/${r.id}#your-action`} className="btn-primary min-h-9 px-3 py-1.5 text-xs" aria-label={`Go to ${r.equipmentId} Your action`}>Your action</Link>
+              <Link href={`/cranes/${r.id}#your-action`} className="btn-primary min-h-9 px-3 py-1.5 text-xs" aria-label={`Review ${r.equipmentId}`}>Review</Link>
               <Link href={`/cranes/${r.id}#send-to-sale`} className="btn-danger-outline min-h-9 px-3 py-1.5 text-xs" aria-label={`Send ${r.equipmentId} to sale`}>Send to sale</Link>
             </div>}</td>
           </tr>))}</tbody>

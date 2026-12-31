@@ -41,7 +41,7 @@ export default async function CranePage({ params }: { params: Promise<{ id: stri
         sub={`${c.equipmentId} · ${Number(c.capacityT)} T ${c.craneType}${bu ? "" : ` · ${d.cycle.name}`}`}
         actions={businessAction || strategyAction || strategySale ? <div className="flex flex-wrap gap-2">
           {businessAction && <a href="#your-action" className="btn-primary">Go to Your action</a>}
-          {strategyAction && <a href="#your-action" className="btn-primary">Your action</a>}
+          {strategyAction && <a href="#your-action" className="btn-primary">Review</a>}
           {strategySale && <a href="#send-to-sale" className="btn-danger-outline">Don&apos;t transfer – send to sale instead</a>}
         </div> : undefined} />
 

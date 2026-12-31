@@ -88,7 +88,7 @@ const yourReply: Col = { key: "yourReply", label: "Your reply", cell: (r) => {
 const strategyActions: Col = {
   key: "strategyActions", label: "Strategy actions", right: true,
   cell: (r) => r.stage === "OFFERED" ? <div className="flex flex-wrap justify-end gap-2">
-    <Link href={`/cranes/${r.id}#your-action`} className="btn-primary min-h-9 px-3 py-1.5 text-xs" aria-label={`Go to ${r.equipmentId} Your action`}>Your action</Link>
+    <Link href={`/cranes/${r.id}#your-action`} className="btn-primary min-h-9 px-3 py-1.5 text-xs" aria-label={`Review ${r.equipmentId}`}>Review</Link>
     <Link href={`/cranes/${r.id}#send-to-sale`} className="btn-danger-outline min-h-9 px-3 py-1.5 text-xs" aria-label={`Send ${r.equipmentId} to sale`}>Send to sale</Link>
   </div> : dash,
 };
@@ -149,7 +149,7 @@ export function CraneTable({ rows, role, cols: override }: { rows: RegisterRow[]
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Link href={`/cranes/${r.id}`} className="mr-1 inline-block text-sm font-medium text-brand">Open →</Link>
               {role === "STRATEGY" && r.stage === "OFFERED" && <>
-                <Link href={`/cranes/${r.id}#your-action`} className="btn-primary min-h-9 px-3 py-1.5 text-xs" aria-label={`Go to ${r.equipmentId} Your action`}>Your action</Link>
+                <Link href={`/cranes/${r.id}#your-action`} className="btn-primary min-h-9 px-3 py-1.5 text-xs" aria-label={`Review ${r.equipmentId}`}>Review</Link>
                 <Link href={`/cranes/${r.id}#send-to-sale`} className="btn-danger-outline min-h-9 px-3 py-1.5 text-xs" aria-label={`Send ${r.equipmentId} to sale`}>Send to sale</Link>
               </>}
             </div>
